@@ -67,7 +67,17 @@ public class SecurityConfig {
                                             .equals(context.getVariables().get("id"))))
                     .requestMatchers("/api/**").denyAll()
                     .requestMatchers(HttpMethod.GET,
-                            "/", "/index.html", "/assets/**", "/favicon.ico").permitAll()
+                            "/",
+                            "/index.html",
+                            "/assets/**",
+                            "/favicon.ico",
+                            "/transactions",
+                            "/record",
+                            "/receipts",
+                            "/budgets",
+                            "/goals",
+                            "/categories",
+                            "/settings").permitAll()
                     .anyRequest().denyAll())
             .exceptionHandling(errors -> errors
                     .authenticationEntryPoint(

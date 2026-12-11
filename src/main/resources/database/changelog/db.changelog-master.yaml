@@ -10,3 +10,6 @@ databaseChangeLog:
 
   - includeAll:
       path: database/changelog/V1.3
+
+  - includeAll:
+      path: database/changelog/V1.4

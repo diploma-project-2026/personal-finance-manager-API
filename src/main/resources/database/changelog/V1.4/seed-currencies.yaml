@@ -1,0 +1,10 @@
+databaseChangeLog:
+  - changeSet:
+      id: seed-default-currency
+      author: student
+      changes:
+        - sql:
+            sql: |
+              INSERT INTO currencies (code, name)
+              VALUES ('EUR', 'Euro')
+              ON CONFLICT (code) DO NOTHING;
