@@ -1,4 +1,5 @@
 import { NavLink, Outlet } from "react-router-dom";
+import { mockMode } from "../services/api";
 import {
   Wallet,
   LayoutDashboard,
@@ -55,9 +56,9 @@ export default function Layout() {
           ))}
         </nav>
         <div className="sidebar-footer">
-          STAGE 3 · FRONT-END
+          Personal Finance Manager
           <br />
-          <span>Mock API demonstration</span>
+          <span>{mockMode ? "Mock API" : "MVP · Live API"}</span>
         </div>
       </aside>
       <div className="workspace">
