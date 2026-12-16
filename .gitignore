@@ -101,3 +101,7 @@ logs/
 Thumbs.db
 Desktop.ini
 *.lnk
+# Local environment variables
+.env
+.env.*
+!.env.example

@@ -1,0 +1,10 @@
+easyocr
+opencv-python
+pillow
+transformers
+torch
+torchvision
+sentencepiece
+psycopg[binary]
+requests
+python-doctr

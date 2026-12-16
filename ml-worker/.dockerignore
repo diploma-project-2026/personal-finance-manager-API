@@ -1,0 +1,15 @@
+__pycache__/
+**/__pycache__/
+*.pyc
+.venv/
+venv/
+.env
+.env.*
+dataset/
+models/
+testing/
+training/
+app/training/
+.git/
+.idea/
+*.log
