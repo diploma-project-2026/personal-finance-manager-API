@@ -21,6 +21,9 @@ app:
       code: EUR
 
 logging:
+  structured:
+    format:
+      console: logstash
   level:
     liquibase: INFO
 
