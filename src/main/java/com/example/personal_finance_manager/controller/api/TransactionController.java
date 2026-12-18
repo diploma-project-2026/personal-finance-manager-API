@@ -1,4 +1,3 @@
-
 package com.example.personal_finance_manager.controller.api;
 
 import com.example.personal_finance_manager.entity.Transaction;
@@ -19,136 +18,97 @@ public class TransactionController {
   private final TransactionService transactionService;
 
   public record TransactionRequest(
-          BigDecimal amount,
-          String currencyCode,
-          LocalDate transactionDate,
-          String description
-  ) {}
+      BigDecimal amount, String currencyCode, LocalDate transactionDate, String description) {}
 
   public record TransactionResponse(
-          Long id,
-          Long userId,
-          BigDecimal amount,
-          String currencyCode,
-          LocalDate transactionDate,
-          String description
-  ) {}
+      Long id,
+      Long userId,
+      BigDecimal amount,
+      String currencyCode,
+      LocalDate transactionDate,
+      String description) {}
 
   private TransactionResponse toResponse(Transaction transaction) {
     return new TransactionResponse(
-            transaction.getId(),
-            transaction.getUser().getId(),
-            transaction.getAmount(),
-            transaction.getCurrency().getCode(),
-            transaction.getTransactionDate(),
-            transaction.getDescription()
-    );
+        transaction.getId(),
+        transaction.getUser().getId(),
+        transaction.getAmount(),
+        transaction.getCurrency().getCode(),
+        transaction.getTransactionDate(),
+        transaction.getDescription());
   }
 
   // CREATE
   @PostMapping
   @ResponseStatus(HttpStatus.CREATED)
   public TransactionResponse create(
-          @PathVariable Long userId,
-          @RequestBody TransactionRequest request
-  ) {
-    return toResponse(transactionService.create(
+      @PathVariable Long userId, @RequestBody TransactionRequest request) {
+    return toResponse(
+        transactionService.create(
             userId,
             request.amount(),
             request.currencyCode(),
             request.transactionDate(),
-            request.description()
-    ));
+            request.description()));
   }
 
   // GET ALL TRANSACTIONS
   @GetMapping
-  public List<TransactionResponse> getHistory(
-          @PathVariable Long userId
-  ) {
-    return transactionService.getHistory(userId)
-            .stream()
-            .map(this::toResponse)
-            .toList();
+  public List<TransactionResponse> getHistory(@PathVariable Long userId) {
+    return transactionService.getHistory(userId).stream().map(this::toResponse).toList();
   }
 
   // GET 5 MOST RECENT TRANSACTIONS
   @GetMapping("/recent")
-  public List<TransactionResponse> getRecent(
-          @PathVariable Long userId
-  ) {
-    return transactionService.getRecent(userId)
-            .stream()
-            .map(this::toResponse)
-            .toList();
+  public List<TransactionResponse> getRecent(@PathVariable Long userId) {
+    return transactionService.getRecent(userId).stream().map(this::toResponse).toList();
   }
 
   // GET TRANSACTIONS BY DATE
   @GetMapping("/date/{date}")
   public List<TransactionResponse> getByDate(
-          @PathVariable Long userId,
-          @PathVariable
-          @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
-          LocalDate date
-  ) {
-    return transactionService.getByDate(userId, date)
-            .stream()
-            .map(this::toResponse)
-            .toList();
+      @PathVariable Long userId,
+      @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+    return transactionService.getByDate(userId, date).stream().map(this::toResponse).toList();
   }
 
   // GET TRANSACTIONS BY DATE RANGE
   @GetMapping("/filter")
   public List<TransactionResponse> getByDateRange(
-          @PathVariable Long userId,
-          @RequestParam
-          @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
-          LocalDate from,
-          @RequestParam
-          @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
-          LocalDate to
-  ) {
-    return transactionService.getByDateRange(userId, from, to)
-            .stream()
-            .map(this::toResponse)
-            .toList();
+      @PathVariable Long userId,
+      @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+      @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+    return transactionService.getByDateRange(userId, from, to).stream()
+        .map(this::toResponse)
+        .toList();
   }
 
   // GET ONE TRANSACTION
   @GetMapping("/{transactionId}")
-  public TransactionResponse getById(
-          @PathVariable Long userId,
-          @PathVariable Long transactionId
-  ) {
-    return toResponse(
-            transactionService.getById(userId, transactionId)
-    );
+  public TransactionResponse getById(@PathVariable Long userId, @PathVariable Long transactionId) {
+    return toResponse(transactionService.getById(userId, transactionId));
   }
 
   // UPDATE TRANSACTION
   @PutMapping("/{transactionId}")
   public TransactionResponse update(
-          @PathVariable Long userId,
-          @PathVariable Long transactionId,
-          @RequestBody TransactionRequest request
-  ) {
-    return toResponse(transactionService.update(
+      @PathVariable Long userId,
+      @PathVariable Long transactionId,
+      @RequestBody TransactionRequest request) {
+    return toResponse(
+        transactionService.update(
             transactionId,
             userId,
             request.amount(),
             request.currencyCode(),
             request.transactionDate(),
-            request.description()
-    ));
+            request.description()));
   }
 
   // DELETE TRANSACTION
   @DeleteMapping("/{transactionId}")
   @ResponseStatus(HttpStatus.NO_CONTENT)
-  public void delete(
-          @PathVariable Long userId,
-          @PathVariable Long transactionId
-  ) {
+  public void delete(@PathVariable Long userId, @PathVariable Long transactionId) {
     transactionService.delete(transactionId, userId);
   }
 }

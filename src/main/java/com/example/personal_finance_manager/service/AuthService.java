@@ -12,18 +12,14 @@ import org.springframework.web.server.ResponseStatusException;
 @RequiredArgsConstructor
 public class AuthService {
 
-    private final UserService userService;
-    private final PasswordEncoder passwordEncoder;
+  private final UserService userService;
+  private final PasswordEncoder passwordEncoder;
 
-    public void register(RegisterRequest request) {
-        if (request.password().getBytes(StandardCharsets.UTF_8).length > 72) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "Password exceeds 72 bytes");
-        }
-
-        userService.createUser(
-                request.email().strip(),
-                passwordEncoder.encode(request.password())
-        );
+  public void register(RegisterRequest request) {
+    if (request.password().getBytes(StandardCharsets.UTF_8).length > 72) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Password exceeds 72 bytes");
     }
+
+    userService.createUser(request.email().strip(), passwordEncoder.encode(request.password()));
+  }
 }

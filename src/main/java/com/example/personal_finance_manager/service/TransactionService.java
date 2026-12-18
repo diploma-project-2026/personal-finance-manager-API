@@ -1,4 +1,3 @@
-
 package com.example.personal_finance_manager.service;
 
 import com.example.personal_finance_manager.entity.Currency;
@@ -27,21 +26,23 @@ public class TransactionService {
   // CREATE
   @Transactional
   public Transaction create(
-          Long userId,
-          BigDecimal amount,
-          String currencyCode,
-          LocalDate transactionDate,
-          String description) {
+      Long userId,
+      BigDecimal amount,
+      String currencyCode,
+      LocalDate transactionDate,
+      String description) {
 
     validateTransaction(amount, transactionDate);
 
-    User user = userRepository.findById(userId)
-            .orElseThrow(() -> new ResponseStatusException(
-                    HttpStatus.NOT_FOUND, "User not found"));
+    User user =
+        userRepository
+            .findById(userId)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
 
     Currency currency = findCurrency(currencyCode);
 
-    Transaction transaction = Transaction.builder()
+    Transaction transaction =
+        Transaction.builder()
             .user(user)
             .amount(amount)
             .currency(currency)
@@ -55,8 +56,7 @@ public class TransactionService {
   // GET ALL TRANSACTIONS
   @Transactional(readOnly = true)
   public List<Transaction> getHistory(Long userId) {
-    return transactionRepository
-            .findByUserIdOrderByTransactionDateDesc(userId);
+    return transactionRepository.findByUserIdOrderByTransactionDateDesc(userId);
   }
 
   // GET ONE TRANSACTION
@@ -68,8 +68,7 @@ public class TransactionService {
   // GET 5 MOST RECENT TRANSACTIONS
   @Transactional(readOnly = true)
   public List<Transaction> getRecent(Long userId) {
-    return transactionRepository
-            .findTop5ByUserIdOrderByTransactionDateDesc(userId);
+    return transactionRepository.findTop5ByUserIdOrderByTransactionDateDesc(userId);
   }
 
   // GET TRANSACTIONS BY SPECIFIC DATE
@@ -77,41 +76,34 @@ public class TransactionService {
   public List<Transaction> getByDate(Long userId, LocalDate date) {
 
     if (date == null) {
-      throw new ResponseStatusException(
-              HttpStatus.BAD_REQUEST, "Date is required");
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Date is required");
     }
 
-    return transactionRepository
-            .findByUserIdAndTransactionDateOrderByTransactionDateDesc(
-                    userId, date);
+    return transactionRepository.findByUserIdAndTransactionDateOrderByTransactionDateDesc(
+        userId, date);
   }
 
   // GET TRANSACTIONS BY DATE RANGE
   @Transactional(readOnly = true)
-  public List<Transaction> getByDateRange(
-          Long userId,
-          LocalDate from,
-          LocalDate to) {
+  public List<Transaction> getByDateRange(Long userId, LocalDate from, LocalDate to) {
 
     if (from == null || to == null || from.isAfter(to)) {
-      throw new ResponseStatusException(
-              HttpStatus.BAD_REQUEST, "Invalid date range");
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid date range");
     }
 
-    return transactionRepository
-            .findByUserIdAndTransactionDateBetweenOrderByTransactionDateDesc(
-                    userId, from, to);
+    return transactionRepository.findByUserIdAndTransactionDateBetweenOrderByTransactionDateDesc(
+        userId, from, to);
   }
 
   // UPDATE TRANSACTION
   @Transactional
   public Transaction update(
-          Long transactionId,
-          Long userId,
-          BigDecimal amount,
-          String currencyCode,
-          LocalDate transactionDate,
-          String description) {
+      Long transactionId,
+      Long userId,
+      BigDecimal amount,
+      String currencyCode,
+      LocalDate transactionDate,
+      String description) {
 
     Transaction transaction = findUserTransaction(userId, transactionId);
 
@@ -135,18 +127,16 @@ public class TransactionService {
   }
 
   // FIND TRANSACTION BELONGING TO USER
-  private Transaction findUserTransaction(
-          Long userId,
-          Long transactionId) {
+  private Transaction findUserTransaction(Long userId, Long transactionId) {
 
-    Transaction transaction = transactionRepository.findById(transactionId)
-            .orElseThrow(() -> new ResponseStatusException(
-                    HttpStatus.NOT_FOUND, "Transaction not found"));
+    Transaction transaction =
+        transactionRepository
+            .findById(transactionId)
+            .orElseThrow(
+                () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Transaction not found"));
 
-    if (userId == null ||
-            !transaction.getUser().getId().equals(userId)) {
-      throw new ResponseStatusException(
-              HttpStatus.NOT_FOUND, "Transaction not found");
+    if (userId == null || !transaction.getUser().getId().equals(userId)) {
+      throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Transaction not found");
     }
 
     return transaction;
@@ -156,28 +146,23 @@ public class TransactionService {
   private Currency findCurrency(String currencyCode) {
 
     if (currencyCode == null || currencyCode.isBlank()) {
-      throw new ResponseStatusException(
-              HttpStatus.BAD_REQUEST, "Currency code is required");
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Currency code is required");
     }
 
-    return currencyRepository.findById(currencyCode)
-            .orElseThrow(() -> new ResponseStatusException(
-                    HttpStatus.NOT_FOUND, "Currency not found"));
+    return currencyRepository
+        .findById(currencyCode)
+        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Currency not found"));
   }
 
   // VALIDATE TRANSACTION DATA
-  private void validateTransaction(
-          BigDecimal amount,
-          LocalDate transactionDate) {
+  private void validateTransaction(BigDecimal amount, LocalDate transactionDate) {
 
     if (amount == null || amount.signum() <= 0) {
-      throw new ResponseStatusException(
-              HttpStatus.BAD_REQUEST, "Amount must be positive");
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Amount must be positive");
     }
 
     if (transactionDate == null) {
-      throw new ResponseStatusException(
-              HttpStatus.BAD_REQUEST, "Transaction date is required");
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Transaction date is required");
     }
   }
 }

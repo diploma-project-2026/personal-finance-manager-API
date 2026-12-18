@@ -12,18 +12,18 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class CustomUserDetailsService implements UserDetailsService {
 
-    private final UserRepository userRepository;
+  private final UserRepository userRepository;
 
-    @Override
-    public UserDetails loadUserByUsername(String email) {
-        User user = userRepository.findByEmail(email.strip())
-                .orElseThrow(() ->
-                        new UsernameNotFoundException("Invalid credentials"));
+  @Override
+  public UserDetails loadUserByUsername(String email) {
+    User user =
+        userRepository
+            .findByEmail(email.strip())
+            .orElseThrow(() -> new UsernameNotFoundException("Invalid credentials"));
 
-        return org.springframework.security.core.userdetails.User
-                .withUsername(user.getId().toString())
-                .password(user.getPasswordHash())
-                .roles("USER")
-                .build();
-    }
+    return org.springframework.security.core.userdetails.User.withUsername(user.getId().toString())
+        .password(user.getPasswordHash())
+        .roles("USER")
+        .build();
+  }
 }

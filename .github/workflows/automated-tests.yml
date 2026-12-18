@@ -1,57 +1,119 @@
 ﻿name: Automated Tests
 
 on:
-  push:
-  pull_request:
+  workflow_call:
   workflow_dispatch:
 
-jobs:
-  backend-tests:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
+permissions:
+  contents: read
 
-      - uses: actions/setup-java@v4
+jobs:
+  backend:
+    name: Backend tests and quality checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: "21"
           cache: maven
 
-      - name: Run backend tests
-        run: bash ./mvnw clean test
+      - name: Run tests and static analysis
+        run: |
+          bash ./mvnw --batch-mode --no-transfer-progress clean verify
 
-      - name: Upload coverage
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: backend-coverage
-          path: target/site/jacoco/
-
-      - name: Upload test results
+      - name: Upload backend test reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: backend-test-results
           path: target/surefire-reports/
+          retention-days: 30
+          if-no-files-found: warn
 
-  frontend-tests:
+      - name: Upload JaCoCo coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-coverage
+          path: target/site/jacoco/
+          retention-days: 30
+          if-no-files-found: warn
+
+      - name: Upload SpotBugs report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: spotbugs-report
+          path: target/*spotbugs*.xml
+          retention-days: 30
+          if-no-files-found: warn
+
+  frontend:
+    name: Frontend tests and build
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    defaults:
+      run:
+        working-directory: frontend/pfm-frontend
+
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: frontend-submission
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-      - uses: actions/setup-node@v4
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/pfm-frontend/package-lock.json
 
-      - name: Install and run UI tests
-        shell: bash
-        run: |
-          PACKAGE=$(find . -name package.json -not -path '*/node_modules/*' -exec grep -l '"vitest"' {} \; | head -n 1)
-          test -n "$PACKAGE"
-          cd "$(dirname "$PACKAGE")"
-          npm ci
-          npx vitest run
-          npx playwright install --with-deps chromium
-          npx playwright test
+      - name: Install dependencies
+        run: npm ci
+
+      - name: ESLint
+        run: npm run lint
+
+      - name: Prettier
+        run: npx prettier --check src server docs
+
+      - name: Component tests
+        run: npm run test -- --reporter=junit --outputFile=vitest-results.xml
+
+      - name: Mock API tests
+        run: npm run test:api
+
+      - name: Production build
+        run: npm run build
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: End-to-end tests
+        run: npm run test:e2e
+
+      - name: Upload frontend test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-test-results
+          path: |
+            frontend/pfm-frontend/vitest-results.xml
+            frontend/pfm-frontend/playwright-report/
+            frontend/pfm-frontend/test-results/
+          retention-days: 30
+          if-no-files-found: warn
+
+      - name: Upload frontend build
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-build
+          path: frontend/pfm-frontend/dist/
+          retention-days: 7

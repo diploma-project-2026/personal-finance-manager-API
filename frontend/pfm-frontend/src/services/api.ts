@@ -1,14 +1,16 @@
 import type { Data, Transaction } from "../models";
 
 export const mockMode =
-    (import.meta as ImportMeta & {
+  (
+    import.meta as ImportMeta & {
       env: { MODE: string };
-    }).env.MODE === "mock";
+    }
+  ).env.MODE === "mock";
 
 export class ApiError extends Error {
   constructor(
-      public status: number,
-      message: string,
+    public status: number,
+    message: string,
   ) {
     super(message);
   }
@@ -43,9 +45,9 @@ interface CsrfToken {
 }
 
 async function http<T>(
-    path: string,
-    method = "GET",
-    body?: unknown,
+  path: string,
+  method = "GET",
+  body?: unknown,
 ): Promise<T> {
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
@@ -79,8 +81,8 @@ async function http<T>(
 
   if (!response.ok) {
     throw new ApiError(
-        response.status,
-        messages[response.status] || "Request failed",
+      response.status,
+      messages[response.status] || "Request failed",
     );
   }
 
@@ -112,12 +114,12 @@ async function loadData(): Promise<Data> {
   const user = await http<BackendUser>("auth/me");
 
   const transactions = await http<BackendTransaction[]>(
-      `users/${user.id}/transactions`,
+    `users/${user.id}/transactions`,
   );
 
   if (
-      user.currencyCode !== "EUR" ||
-      transactions.some((t) => t.currencyCode !== "EUR")
+    user.currencyCode !== "EUR" ||
+    transactions.some((t) => t.currencyCode !== "EUR")
   ) {
     throw new ApiError(400, "The current MVP supports EUR only.");
   }
@@ -139,18 +141,16 @@ async function loadData(): Promise<Data> {
 }
 
 export async function request<T>(
-    path: string,
-    method = "GET",
-    body?: unknown,
+  path: string,
+  method = "GET",
+  body?: unknown,
 ): Promise<T> {
   try {
     if (mockMode) {
       return await http<T>(path, method, body);
     }
 
-    if (
-        ["auth/login", "auth/register", "auth/me"].includes(path)
-    ) {
+    if (["auth/login", "auth/register", "auth/me"].includes(path)) {
       const user = await http<BackendUser>(path, method, body);
       return mapUser(user) as T;
     }
@@ -164,8 +164,8 @@ export async function request<T>(
     }
 
     if (
-        /^transactions(?:\/\d+)?$/.test(path) &&
-        ["POST", "PATCH", "DELETE"].includes(method)
+      /^transactions(?:\/\d+)?$/.test(path) &&
+      ["POST", "PATCH", "DELETE"].includes(method)
     ) {
       const user = await http<BackendUser>("auth/me");
       const backendPath = `users/${user.id}/${path}`;
@@ -176,43 +176,36 @@ export async function request<T>(
         const transaction = body as Omit<Transaction, "id">;
 
         if (
-            transaction.type !== "expense" ||
-            transaction.notes ||
-            transaction.items?.length
+          transaction.type !== "expense" ||
+          transaction.notes ||
+          transaction.items?.length
         ) {
           throw new ApiError(
-              400,
-              "The current MVP supports manual expenses without notes or line items.",
+            400,
+            "The current MVP supports manual expenses without notes or line items.",
           );
         }
 
-        await http(
-            backendPath,
-            method === "PATCH" ? "PUT" : "POST",
-            {
-              amount: transaction.amount,
-              currencyCode: "EUR",
-              transactionDate: transaction.date,
-              description: transaction.merchant,
-            },
-        );
+        await http(backendPath, method === "PATCH" ? "PUT" : "POST", {
+          amount: transaction.amount,
+          currencyCode: "EUR",
+          transactionDate: transaction.date,
+          description: transaction.merchant,
+        });
       }
 
       return (await loadData()) as T;
     }
 
     throw new ApiError(
-        501,
-        "This feature is not available in the current MVP.",
+      501,
+      "This feature is not available in the current MVP.",
     );
   } catch (e) {
     console.error("API request failed", path, e);
 
     if (e instanceof ApiError) throw e;
 
-    throw new ApiError(
-        0,
-        "Network error. Check your connection and retry.",
-    );
+    throw new ApiError(0, "Network error. Check your connection and retry.");
   }
 }

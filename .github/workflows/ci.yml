@@ -2,6 +2,7 @@ name: CI Pipeline
 
 on:
   push:
+  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -12,45 +13,139 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  spotless:
-    name: ✨ Spotless Format Check
+  quality:
+    name: Automated tests and quality checks
+    uses: ./.github/workflows/automated-tests.yml
+
+  ml-worker:
+    name: ML worker Docker build
     runs-on: ubuntu-latest
+    timeout-minutes: 25
 
     steps:
-      - name: 📥 Checkout repository
-        uses: actions/checkout@v7
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-      - name: ☕ Set up Java 21
-        uses: actions/setup-java@v6
+      - name: Set up Python
+        uses: actions/setup-python@v5
         with:
-          distribution: temurin
-          java-version: "21"
-          cache: maven
+          python-version: "3.11"
 
-      - name: 🔧 Make Maven Wrapper executable
-        run: chmod +x mvnw
+      - name: Validate Python syntax
+        run: python -m compileall -q ml-worker/app
 
-      - name: 🎨 Check code formatting
-        run: ./mvnw --batch-mode --no-transfer-progress spotless:check
+      - name: Build ML worker image
+        run: |
+          docker build \
+            -t personal-finance-ml-worker:ci \
+            ml-worker
 
+      - name: Verify ML worker imports
+        run: |
+          docker run --rm \
+            -e DB_PASSWORD=ci-only \
+            --entrypoint python \
+            personal-finance-ml-worker:ci \
+            -c "from app.worker import ReceiptWorker; print('ML imports: PASS')"
 
-  spotbugs:
-    name: 🐞 SpotBugs Static Analysis
+      - name: Show image size
+        run: docker image ls personal-finance-ml-worker
+
+  container-integration:
+    name: Docker integration tests
+    needs: [quality, ml-worker]
     runs-on: ubuntu-latest
+    timeout-minutes: 25
 
     steps:
-      - name: 📥 Checkout repository
-        uses: actions/checkout@v7
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-      - name: ☕ Set up Java 21
-        uses: actions/setup-java@v6
+      - name: Prepare temporary environment
+        run: |
+          cp .env.example .env
+          password=$(openssl rand -hex 24)
+          sed -i "s/replace_with_local_password/$password/" .env
+
+      - name: Validate Compose configuration
+        run: |
+          docker compose -f docker-compose.mvp.yaml config --quiet
+
+      - name: Build and start containers
+        run: |
+          docker compose -f docker-compose.mvp.yaml \
+            up -d --build --wait --wait-timeout 180
+
+      - name: Verify application availability
+        run: |
+          curl --fail --silent --show-error \
+            http://localhost:10000/ > /dev/null
+
+          echo "Application HTTP availability: PASS"
+
+      - name: Verify unauthenticated access is rejected
+        run: |
+          status=$(curl -s -o /dev/null -w "%{http_code}" \
+            http://localhost:10000/api/auth/me)
+
+          test "$status" = "401"
+          echo "Authentication protection: PASS"
+
+      - name: Test registration and authenticated API
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          base="http://localhost:10000"
+
+          csrf=$(curl -fsS -c cookies.txt "$base/api/auth/csrf")
+
+          header=$(echo "$csrf" | jq -er '.headerName')
+          token=$(echo "$csrf" | jq -er '.token')
+
+          body=$(jq -n \
+            --arg email "ci-test@example.com" \
+            --arg password "CiTestPassword2026!" \
+            '{email: $email, password: $password}')
+
+          user=$(curl -fsS \
+            -b cookies.txt -c cookies.txt \
+            -H "$header: $token" \
+            -H "Content-Type: application/json" \
+            -d "$body" \
+            "$base/api/auth/register")
+
+          id=$(echo "$user" | jq -er '.id')
+
+          curl -fsS -b cookies.txt \
+            "$base/api/auth/me" | jq -e --arg id "$id" \
+            '(.id | tostring) == $id'
+
+          echo "Registration and session authentication: PASS"
+
+      - name: Collect container evidence
+        if: always()
+        run: |
+          mkdir -p ci-reports
+
+          docker compose -f docker-compose.mvp.yaml ps \
+            > ci-reports/container-status.txt
+
+          docker compose -f docker-compose.mvp.yaml logs --no-color \
+            > ci-reports/container-logs.txt
+
+          docker image ls > ci-reports/image-sizes.txt
+
+      - name: Upload container reports
+        if: always()
+        uses: actions/upload-artifact@v4
         with:
-          distribution: temurin
-          java-version: "21"
-          cache: maven
+          name: container-integration-reports
+          path: ci-reports/
+          retention-days: 30
 
-      - name: 🔧 Make Maven Wrapper executable
-        run: chmod +x mvnw
-
-      - name: 🔍 Compile project and run SpotBugs
-        run: ./mvnw --batch-mode --no-transfer-progress clean compile spotbugs:check
+      - name: Clean up CI containers
+        if: always()
+        run: |
+          docker compose -f docker-compose.mvp.yaml down -v
+          rm -f .env cookies.txt
