@@ -27,6 +27,9 @@ The back-end is responsible for:
 | Submission branch | backend-submission |
 | Verification date | December 18, 2026 |
 | Build status | SUCCESS |
+| Verified application code commit | fedc172 |
+| CI Pipeline | #45 — Success |
+| Production deployment | Live on Render |
 | Automated tests | 79 passed |
 | Business logic instruction coverage | 100% |
 | Business logic branch coverage | 100% |
@@ -688,30 +691,91 @@ target/surefire-reports/
 
 ## 14. Production Deployment
 
-The application is containerized using Docker
-and deployed on Render.
-
+The application is containerized using Docker and deployed on Render.
 PostgreSQL is used as the persistent database.
 
-The project also includes a GitHub Actions CI pipeline
-responsible for automated tests, code quality checks,
-and Docker validation.
+The back-end submission version was successfully verified through
+GitHub Actions and deployed to the production environment.
 
-Deployment and CI documentation:
+### 14.1. Continuous Integration Results
+
+| Parameter | Value |
+|---|---|
+| Workflow | CI Pipeline |
+| Run number | #45 |
+| Branch | backend-submission |
+| Verified commit | fedc172 |
+| Status | SUCCESS |
+| Execution time | 3 minutes 46 seconds |
+| Generated artifacts | 6 |
+
+All pipeline stages completed successfully:
+
+- Backend tests and quality checks.
+- Frontend tests and build.
+- ML Worker Docker build.
+- Docker integration tests.
+
+The pipeline generated test results, code coverage, static analysis
+reports, build artifacts, and container integration reports.
+
+Non-blocking GitHub Actions deprecation warnings were present.
+
+### CI Verification Evidence
+
+![Successful CI Pipeline](evidence/07-ci-pipeline-success.png)
+
+### 14.2. Production Environment
+
+| Parameter | Value |
+|---|---|
+| Hosting platform | Render |
+| Deployment method | Docker |
+| Deployment branch | backend-submission |
+| Verified deployed code commit | fedc172 |
+| Deployment status | Live |
+| Deployment date | December 18, 2026 |
+| Deployment trigger | Branch update |
+| Database | PostgreSQL |
+
+Public application URL:
+
+[Personal Finance Manager](https://personal-finance-manager-api-1flr.onrender.com)
+
+The application is available to external users. The Render free instance
+may require additional startup time after periods of inactivity.
+
+### 14.3. Production Verification
+
+After successful deployment, the following manual functional checks
+were performed:
+
+| Verification scenario | Result |
+|---|---|
+| Login using an existing account | PASS |
+| Retrieval of previously created transactions | PASS |
+| Creation of a new transaction | PASS |
+| Data persistence after page refresh | PASS |
+| Deletion of a test transaction | PASS |
+
+Existing user data remained available after deployment.
+
+The verification confirms that the updated back-end preserves the
+tested application functionality and database persistence.
+
+### 14.4. Deployment Evidence
+
+![Successful Production Deployment](evidence/08-production-deployment.png)
+
+The evidence refers to the verified application code commit fedc172.
+Subsequent documentation-only commits do not change this tested code.
+
+### 14.5. Related Documentation
 
 - [CI/CD Documentation](../ci-cd/README.md)
 - [Containerization Documentation](../containerization/README.md)
 - [CI Workflow](../../.github/workflows/ci.yml)
 - [Automated Tests Workflow](../../.github/workflows/automated-tests.yml)
-
-At the time of writing, the previous application version
-has already been deployed and verified on Render.
-
-Deployment of the updated `backend-submission` version
-will be verified after successful CI execution.
-
-The production verification will include checking
-the deployed commit and application functionality.
 
 ## 15. Back-end Assessment Criteria
 
@@ -755,9 +819,11 @@ or the React front-end.
 | [04-error-responses.png](evidence/04-error-responses.png) | Manual HTTP error response verification |
 | [05-structured-logging.png](evidence/05-structured-logging.png) | Structured JSON application logs |
 | [06-build-success.png](evidence/06-build-success.png) | Successful Maven build and automated verification |
+| [07-ci-pipeline-success.png](evidence/07-ci-pipeline-success.png) | Successful GitHub Actions CI Pipeline #45 |
+| [08-production-deployment.png](evidence/08-production-deployment.png) | Successful production deployment on Render |
 
-All screenshots were captured during actual local verification
-of the application and its development tools.
+Screenshots document local verification, automated testing,
+continuous integration, and production deployment.
 
 ## 18. Conclusion
 
@@ -768,7 +834,7 @@ The project provides a layered architecture,
 REST API functionality, centralized exception handling,
 structured logging, and automated testing.
 
-Final local verification results:
+Final verification results:
 
 - 79 automated tests passed.
 - 0 test failures.
@@ -780,7 +846,15 @@ Final local verification results:
 - Spotless verification passed.
 - SpotBugs reported no violations.
 - Maven BUILD SUCCESS.
+- GitHub Actions CI Pipeline #45 completed successfully.
+- Back-end code commit fedc172 successfully deployed on Render.
+- Production functional verification completed successfully.
+- Existing user data remained available after deployment.
+
+The measured business logic coverage exceeds the required 70% threshold.
+
+Public application: [Personal Finance Manager](https://personal-finance-manager-api-1flr.onrender.com).
 
 The results are supported by the source code,
-automated tests, coverage reports, application logs,
-and verification screenshots included in this repository.
+automated tests, coverage reports, application logs, CI pipeline results,
+deployment records, and verification screenshots included in this repository.
