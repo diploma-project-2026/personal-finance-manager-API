@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useFinance, useAppDispatch, mutate } from "../store";
+import { mockMode } from "../services/api";
 import { money } from "../models";
 import { Heading, Card, Form, Field, Progress, Empty } from "../components/ui";
 export default function Goals() {
@@ -33,7 +34,7 @@ export default function Goals() {
                     setId(g.id);
                     setName(g.name);
                     setTarget(String(g.target));
-                    setSaved(String(g.saved));
+                    setSaved(mockMode ? String(g.saved) : "0");
                   }}
                 >
                   Edit / contribute
@@ -97,7 +98,10 @@ export default function Goals() {
                 onChange={(e) => setTarget(e.target.value)}
               />
             </Field>
-            <Field label="Amount saved (EUR)">
+            {!mockMode && id && (
+              <p className="muted">Currently saved: {money(data?.goals.find(g => g.id === id)?.saved ?? 0)}</p>
+            )}
+            <Field label={!mockMode && id ? "Additional contribution (EUR)" : "Amount saved (EUR)"}>
               <input
                 required
                 type="number"

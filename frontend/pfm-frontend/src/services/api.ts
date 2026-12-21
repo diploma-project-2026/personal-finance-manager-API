@@ -1,4 +1,4 @@
-import type { Category, Data, Kind, Receipt, Transaction } from "../models";
+import type { Budget, Category, Data, Goal, Kind, Receipt, Transaction } from "../models";
 
 export const mockMode =
   (
@@ -132,10 +132,12 @@ function mapTransaction(t: BackendTransaction): Transaction {
 async function loadData(): Promise<Data> {
   const user = await http<BackendUser>("auth/me");
 
-  const [transactions, receipts, categories] = await Promise.all([
+  const [transactions, receipts, categories, budgets, goals] = await Promise.all([
     http<BackendTransaction[]>(`users/${user.id}/transactions`),
     http<Receipt[]>(`users/${user.id}/receipts`),
     http<BackendCategory[]>(`users/${user.id}/categories`),
+    http<Budget[]>(`users/${user.id}/budgets`),
+    http<Goal[]>(`users/${user.id}/goals`),
   ]);
 
   if (
@@ -157,8 +159,8 @@ async function loadData(): Promise<Data> {
       ...categories.map(mapCategory),
     ],
     transactions: transactions.map(mapTransaction),
-    budgets: [],
-    goals: [],
+    budgets,
+    goals,
     receipts: receipts.map(normalizeReceipt),
   };
 }
@@ -261,6 +263,29 @@ export async function request<T>(
         });
       } else {
         await http(`users/${user.id}/${path}`, "DELETE");
+      }
+      return (await loadData()) as T;
+    }
+
+    if (/^(budgets|goals)(?:\/\d+)?$/.test(path) && ["POST", "PATCH", "DELETE"].includes(method)) {
+      const user = await http<BackendUser>("auth/me");
+      const backendPath = `users/${user.id}/${path}`;
+      if (method === "DELETE") {
+        await http(backendPath, "DELETE");
+      } else if (path.startsWith("budgets")) {
+        const budget = body as Omit<Budget, "id">;
+        await http(backendPath, method === "PATCH" ? "PUT" : "POST", {
+          categoryId: categoryIdForApi(budget.categoryId),
+          month: budget.month,
+          limit: budget.limit,
+        });
+      } else {
+        const goal = body as Omit<Goal, "id">;
+        await http(backendPath, method === "PATCH" ? "PUT" : "POST", {
+          name: goal.name,
+          target: goal.target,
+          contribution: goal.saved,
+        });
       }
       return (await loadData()) as T;
     }

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useFinance, useAppDispatch, mutate } from "../store";
 import { today, money } from "../models";
 import { Card, Heading, Field, Form, Summary, Empty } from "../components/ui";
+import { mockMode } from "../services/api";
 import { BudgetRow } from "../components/BudgetRow";
 export default function Budgets() {
   const { data, pending } = useFinance(),
@@ -120,7 +121,7 @@ export default function Budgets() {
               >
                 <option value="">Select category</option>
                 {data.categories
-                  .filter((c) => c.type === "expense")
+                  .filter((c) => c.type === "expense" && (mockMode || (!c.id.startsWith("uncategorized") && (c.active !== false || (id && category === c.id)))))
                   .map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.name}
