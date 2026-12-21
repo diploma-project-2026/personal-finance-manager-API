@@ -4,6 +4,7 @@ import { useFinance, useAppDispatch, mutate } from "../store";
 import type { Transaction } from "../models";
 import { Card, Heading, Field } from "../components/ui";
 import { TransactionTable } from "../components/TransactionTable";
+import { mockMode } from "../services/api";
 import { TransactionForm } from "../components/TransactionForm";
 export default function Transactions() {
   const { data, pending } = useFinance(),
@@ -31,7 +32,7 @@ export default function Transactions() {
         subtitle="Review and manage your financial activity"
         action={
           <Link className="primary" to="/record">
-            + Record expense
+            + Record transaction
           </Link>
         }
       />
@@ -41,6 +42,7 @@ export default function Transactions() {
           <TransactionForm
             key={editing.id}
             categories={data.categories}
+            allowLineItems={mockMode}
             initial={editing}
             busy={pending > 0}
             onSave={async (body) => {

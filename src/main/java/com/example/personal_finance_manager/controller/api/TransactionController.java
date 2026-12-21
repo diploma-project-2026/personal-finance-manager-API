@@ -1,6 +1,7 @@
 package com.example.personal_finance_manager.controller.api;
 
 import com.example.personal_finance_manager.entity.Transaction;
+import com.example.personal_finance_manager.enums.TransactionType;
 import com.example.personal_finance_manager.service.TransactionService;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -18,7 +19,13 @@ public class TransactionController {
   private final TransactionService transactionService;
 
   public record TransactionRequest(
-      BigDecimal amount, String currencyCode, LocalDate transactionDate, String description) {}
+      BigDecimal amount,
+      String currencyCode,
+      LocalDate transactionDate,
+      String description,
+      TransactionType type,
+      Long categoryId,
+      String notes) {}
 
   public record TransactionResponse(
       Long id,
@@ -26,7 +33,10 @@ public class TransactionController {
       BigDecimal amount,
       String currencyCode,
       LocalDate transactionDate,
-      String description) {}
+      String description,
+      TransactionType type,
+      Long categoryId,
+      String notes) {}
 
   private TransactionResponse toResponse(Transaction transaction) {
     return new TransactionResponse(
@@ -35,7 +45,10 @@ public class TransactionController {
         transaction.getAmount(),
         transaction.getCurrency().getCode(),
         transaction.getTransactionDate(),
-        transaction.getDescription());
+        transaction.getDescription(),
+        transaction.getType(),
+        transaction.getCategory() == null ? null : transaction.getCategory().getId(),
+        transaction.getNotes());
   }
 
   // CREATE
@@ -49,7 +62,10 @@ public class TransactionController {
             request.amount(),
             request.currencyCode(),
             request.transactionDate(),
-            request.description()));
+            request.description(),
+            request.type(),
+            request.categoryId(),
+            request.notes()));
   }
 
   // GET ALL TRANSACTIONS
@@ -95,6 +111,16 @@ public class TransactionController {
       @PathVariable Long userId,
       @PathVariable Long transactionId,
       @RequestBody TransactionRequest request) {
+    if (request.type() == null && request.categoryId() == null && request.notes() == null) {
+      return toResponse(
+          transactionService.update(
+              transactionId,
+              userId,
+              request.amount(),
+              request.currencyCode(),
+              request.transactionDate(),
+              request.description()));
+    }
     return toResponse(
         transactionService.update(
             transactionId,
@@ -102,7 +128,10 @@ public class TransactionController {
             request.amount(),
             request.currencyCode(),
             request.transactionDate(),
-            request.description()));
+            request.description(),
+            request.type(),
+            request.categoryId(),
+            request.notes()));
   }
 
   // DELETE TRANSACTION

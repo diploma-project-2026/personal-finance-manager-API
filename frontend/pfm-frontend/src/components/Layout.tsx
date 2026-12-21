@@ -20,7 +20,7 @@ import { useFinance, useAppDispatch, logout, toggleTheme } from "../store";
 const links = [
   ["/", "Overview", LayoutDashboard],
   ["/transactions", "Transactions", List],
-  ["/record", "Record Expense", PlusCircle],
+  ["/record", "Record Transaction", PlusCircle],
   ["/receipts", "Receipts", ReceiptText],
   ["/budgets", "Budgets", ChartNoAxesCombined],
   ["/goals", "Goals", Target],

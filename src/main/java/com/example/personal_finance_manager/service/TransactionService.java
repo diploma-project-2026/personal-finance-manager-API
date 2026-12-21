@@ -1,8 +1,11 @@
 package com.example.personal_finance_manager.service;
 
+import com.example.personal_finance_manager.entity.Category;
 import com.example.personal_finance_manager.entity.Currency;
 import com.example.personal_finance_manager.entity.Transaction;
 import com.example.personal_finance_manager.entity.User;
+import com.example.personal_finance_manager.enums.TransactionType;
+import com.example.personal_finance_manager.repository.CategoryRepository;
 import com.example.personal_finance_manager.repository.CurrencyRepository;
 import com.example.personal_finance_manager.repository.TransactionRepository;
 import com.example.personal_finance_manager.repository.UserRepository;
@@ -22,6 +25,7 @@ public class TransactionService {
   private final TransactionRepository transactionRepository;
   private final UserRepository userRepository;
   private final CurrencyRepository currencyRepository;
+  private final CategoryRepository categoryRepository;
 
   // CREATE
   @Transactional
@@ -31,8 +35,32 @@ public class TransactionService {
       String currencyCode,
       LocalDate transactionDate,
       String description) {
+    return create(
+        userId,
+        amount,
+        currencyCode,
+        transactionDate,
+        description,
+        TransactionType.EXPENSE,
+        null,
+        null);
+  }
+
+  @Transactional
+  public Transaction create(
+      Long userId,
+      BigDecimal amount,
+      String currencyCode,
+      LocalDate transactionDate,
+      String description,
+      TransactionType type,
+      Long categoryId,
+      String notes) {
 
     validateTransaction(amount, transactionDate);
+    validateText(description, notes);
+    TransactionType resolvedType = type == null ? TransactionType.EXPENSE : type;
+    Category category = resolveCategory(userId, categoryId, resolvedType, null);
 
     User user =
         userRepository
@@ -48,6 +76,9 @@ public class TransactionService {
             .currency(currency)
             .transactionDate(transactionDate)
             .description(description)
+            .type(resolvedType)
+            .category(category)
+            .notes(notes)
             .build();
 
     return transactionRepository.save(transaction);
@@ -106,17 +137,88 @@ public class TransactionService {
       String description) {
 
     Transaction transaction = findUserTransaction(userId, transactionId);
+    return applyUpdate(
+        transaction,
+        amount,
+        currencyCode,
+        transactionDate,
+        description,
+        transaction.getType(),
+        transaction.getCategory(),
+        transaction.getNotes());
+  }
 
+  @Transactional
+  public Transaction update(
+      Long transactionId,
+      Long userId,
+      BigDecimal amount,
+      String currencyCode,
+      LocalDate transactionDate,
+      String description,
+      TransactionType type,
+      Long categoryId,
+      String notes) {
+    Transaction transaction = findUserTransaction(userId, transactionId);
+    TransactionType resolvedType = type == null ? transaction.getType() : type;
+    Category category =
+        resolveCategory(userId, categoryId, resolvedType, transaction.getCategory());
+    return applyUpdate(
+        transaction,
+        amount,
+        currencyCode,
+        transactionDate,
+        description,
+        resolvedType,
+        category,
+        notes);
+  }
+
+  private Transaction applyUpdate(
+      Transaction transaction,
+      BigDecimal amount,
+      String currencyCode,
+      LocalDate transactionDate,
+      String description,
+      TransactionType type,
+      Category category,
+      String notes) {
     validateTransaction(amount, transactionDate);
-
+    validateText(description, notes);
     Currency currency = findCurrency(currencyCode);
-
     transaction.setAmount(amount);
     transaction.setCurrency(currency);
     transaction.setTransactionDate(transactionDate);
     transaction.setDescription(description);
-
+    transaction.setType(type);
+    transaction.setCategory(category);
+    transaction.setNotes(notes);
     return transactionRepository.save(transaction);
+  }
+
+  private Category resolveCategory(
+      Long userId, Long categoryId, TransactionType type, Category previous) {
+    if (categoryId == null) {
+      return null;
+    }
+    Category category =
+        categoryRepository
+            .findByIdAndUserId(categoryId, userId)
+            .orElseThrow(
+                () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Category not found"));
+    if (category.getType() != type
+        || (!category.isActive() && (previous == null || !categoryId.equals(previous.getId())))) {
+      throw new ResponseStatusException(
+          HttpStatus.BAD_REQUEST, "Invalid category for this transaction");
+    }
+    return category;
+  }
+
+  private void validateText(String description, String notes) {
+    if ((description != null && description.length() > 500)
+        || (notes != null && notes.length() > 500)) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Description or notes too long");
+    }
   }
 
   // DELETE TRANSACTION
@@ -161,6 +263,10 @@ public class TransactionService {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Amount must be positive");
     }
 
+    if (amount.stripTrailingZeros().scale() > 2
+        || amount.compareTo(new BigDecimal("99999999999999999.99")) > 0) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid amount precision");
+    }
     if (transactionDate == null) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Transaction date is required");
     }

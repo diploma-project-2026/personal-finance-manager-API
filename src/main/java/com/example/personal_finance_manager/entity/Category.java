@@ -28,7 +28,7 @@ public class Category {
   private String name;
 
   @Enumerated(EnumType.STRING)
-  @Column(name = "type", nullable = false)
+  @Column(name = "type", nullable = false, length = 16)
   private TransactionType type;
 
   @Column(name = "is_active", nullable = false)

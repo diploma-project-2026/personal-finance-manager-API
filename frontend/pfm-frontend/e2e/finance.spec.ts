@@ -7,7 +7,7 @@ test.beforeEach(async ({ page }) => {
   ).toBeVisible();
 });
 test("record expense and find it in transaction history", async ({ page }) => {
-  await page.getByRole("link", { name: "Record Expense", exact: true }).click();
+  await page.getByRole("link", { name: "Record Transaction", exact: true }).click();
   await page.getByLabel("Merchant / description").fill("Test groceries");
   await page.getByLabel("Amount (EUR)").fill("15.25");
   await page.getByLabel(/^Category/).selectOption("food");

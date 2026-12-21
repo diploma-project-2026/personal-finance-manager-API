@@ -6,6 +6,7 @@ import com.example.personal_finance_manager.entity.LineItem;
 import com.example.personal_finance_manager.entity.Receipt;
 import com.example.personal_finance_manager.entity.Transaction;
 import com.example.personal_finance_manager.enums.ReceiptStatus;
+import com.example.personal_finance_manager.enums.TransactionType;
 import com.example.personal_finance_manager.repository.LineItemRepository;
 import com.example.personal_finance_manager.repository.ReceiptRepository;
 import java.math.BigDecimal;
@@ -45,17 +46,14 @@ public class ReceiptWorkflowService {
             .lockOwnedReceipt(receiptId, userId)
             .orElseThrow(
                 () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Receipt not found"));
-
     if (receipt.getStatus() != ReceiptStatus.PENDING_UPLOAD) {
       throw new ResponseStatusException(HttpStatus.CONFLICT, "Receipt is not waiting for upload");
     }
-
     if (publicId == null || !publicId.equals(receipt.getImagePath())) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid Cloudinary public id");
     }
 
     Map<?, ?> uploaded;
-
     try {
       uploaded =
           cloudinary
@@ -65,7 +63,6 @@ public class ReceiptWorkflowService {
       throw new ResponseStatusException(
           HttpStatus.BAD_GATEWAY, "Cannot verify receipt image in storage");
     }
-
     if (uploaded == null
         || !publicId.equals(uploaded.get("public_id"))
         || !(uploaded.get("secure_url") instanceof String url)
@@ -74,7 +71,6 @@ public class ReceiptWorkflowService {
       throw new ResponseStatusException(
           HttpStatus.BAD_GATEWAY, "Storage returned an invalid image");
     }
-
     if (!(uploaded.get("bytes") instanceof Number bytes)
         || bytes.longValue() <= 0
         || bytes.longValue() > MAX_IMAGE_SIZE
@@ -83,7 +79,6 @@ public class ReceiptWorkflowService {
       throw new ResponseStatusException(
           HttpStatus.BAD_REQUEST, "Choose a JPG, PNG or WebP under 8 MB");
     }
-
     return view(receiptService.completeUpload(receiptId, publicId, url));
   }
 
@@ -108,37 +103,30 @@ public class ReceiptWorkflowService {
             .lockOwnedReceipt(receiptId, userId)
             .orElseThrow(
                 () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Receipt not found"));
-
     if (receipt.getStatus() != ReceiptStatus.DONE) {
       throw new ResponseStatusException(HttpStatus.CONFLICT, "Receipt is not ready");
     }
-
     if (receipt.getTransaction() != null) {
       return view(receipt);
     }
-
     if (request.merchant() == null
         || request.merchant().isBlank()
         || request.merchant().length() > 255) {
       throw new ResponseStatusException(
           HttpStatus.BAD_REQUEST, "Merchant is required (max 255 characters)");
     }
-
     if (request.amount() == null
         || request.amount().signum() <= 0
         || request.amount().compareTo(new BigDecimal("99999999999999999.99")) > 0
         || request.amount().stripTrailingZeros().scale() > 2) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid receipt amount");
     }
-
     // Validate all edited items before saving anything.
     var requestedItems = request.items();
     var editedItems = requestedItems == null ? List.<ItemView>of() : requestedItems;
-
     if (editedItems.size() > 200) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Too many line items");
     }
-
     for (var item : editedItems) {
       if (item == null
           || item.name() == null
@@ -158,13 +146,20 @@ public class ReceiptWorkflowService {
         throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid receipt line item");
       }
     }
-
     Transaction transaction =
-        transactions.create(
-            userId, request.amount(), "EUR", request.date(), request.merchant().strip());
-
+        request.categoryId() == null
+            ? transactions.create(
+                userId, request.amount(), "EUR", request.date(), request.merchant().strip())
+            : transactions.create(
+                userId,
+                request.amount(),
+                "EUR",
+                request.date(),
+                request.merchant().strip(),
+                TransactionType.EXPENSE,
+                request.categoryId(),
+                null);
     items.deleteAll(items.findByReceiptIdOrderById(receiptId));
-
     for (var item : editedItems) {
       items.save(
           LineItem.builder()
@@ -178,23 +173,18 @@ public class ReceiptWorkflowService {
                       .setScale(2, java.math.RoundingMode.HALF_UP))
               .build());
     }
-
     receipt.setTransaction(transaction);
-
     return view(receipts.save(receipt));
   }
 
   private ReceiptView view(Receipt receipt) {
     boolean pending = receipt.getStatus() == ReceiptStatus.PENDING_UPLOAD;
-
     var lines =
         items.findByReceiptIdOrderById(receipt.getId()).stream()
             .map(item -> new ItemView(item.getName(), item.getQuantity(), item.getUnitPrice()))
             .toList();
-
     String currency =
         receipt.getRecognizedCurrency() == null ? null : receipt.getRecognizedCurrency().getCode();
-
     return new ReceiptView(
         receipt.getId().toString(),
         receipt.getTransaction() == null ? null : receipt.getTransaction().getId().toString(),
@@ -205,14 +195,20 @@ public class ReceiptWorkflowService {
         receipt.getRecognizedDate(),
         receipt.getRecognizedTotal(),
         currency,
-        "uncategorized",
+        receipt.getTransaction() == null || receipt.getTransaction().getCategory() == null
+            ? "uncategorized"
+            : receipt.getTransaction().getCategory().getId().toString(),
         lines);
   }
 
   public record ItemView(String name, BigDecimal quantity, BigDecimal price) {}
 
   public record ConfirmRequest(
-      String merchant, LocalDate date, BigDecimal amount, List<ItemView> items) {
+      String merchant, LocalDate date, BigDecimal amount, List<ItemView> items, Long categoryId) {
+    public ConfirmRequest(
+        String merchant, LocalDate date, BigDecimal amount, List<ItemView> items) {
+      this(merchant, date, amount, items, null);
+    }
 
     public ConfirmRequest {
       items = items == null ? null : new ArrayList<>(items);
@@ -223,7 +219,7 @@ public class ReceiptWorkflowService {
       return items == null ? null : new ArrayList<>(items);
     }
   }
-  docker compose -f docker-compose.mvp.yaml -f docker-compose.worker.yaml ps
+
   public record ReceiptView(
       String id,
       String transactionId,
@@ -236,7 +232,6 @@ public class ReceiptWorkflowService {
       String currencyCode,
       String categoryId,
       List<ItemView> items) {
-
     public ReceiptView {
       items = items == null ? null : new ArrayList<>(items);
     }

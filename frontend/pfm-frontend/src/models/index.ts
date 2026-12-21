@@ -3,6 +3,7 @@ export interface Category {
   id: string;
   name: string;
   type: Kind;
+  active?: boolean;
 }
 export interface LineItem {
   name: string;

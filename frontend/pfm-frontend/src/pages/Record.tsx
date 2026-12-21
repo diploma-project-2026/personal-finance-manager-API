@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useFinance, useAppDispatch, mutate } from "../store";
 import { Heading } from "../components/ui";
 import { TransactionForm } from "../components/TransactionForm";
+import { mockMode } from "../services/api";
 import { ReceiptFlow } from "../components/ReceiptFlow";
 export default function Record() {
   const [tab, setTab] = useState("manual"),
@@ -12,7 +13,7 @@ export default function Record() {
   return (
     <>
       <Heading
-        title="Record Expense"
+        title="Record Transaction"
         subtitle="Add a transaction manually or upload a receipt"
       />
       <div className="tabs">
@@ -35,6 +36,7 @@ export default function Record() {
         data && (
           <TransactionForm
             categories={data.categories}
+            allowLineItems={mockMode}
             busy={pending > 0}
             onSave={async (body) => {
               try {

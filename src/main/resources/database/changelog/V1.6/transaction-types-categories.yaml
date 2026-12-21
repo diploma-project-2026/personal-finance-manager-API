@@ -1,0 +1,39 @@
+databaseChangeLog:
+  - changeSet:
+      id: restore-transaction-types-categories
+      author: pfm
+      changes:
+        - sql:
+            sql: |
+              ALTER TABLE categories ALTER COLUMN type TYPE VARCHAR(16) USING type::text;
+              ALTER TABLE categories ADD CONSTRAINT chk_categories_type CHECK (type IN ('INCOME', 'EXPENSE'));
+        - addColumn:
+            tableName: transactions
+            columns:
+              - column:
+                  name: type
+                  type: VARCHAR(16)
+                  defaultValue: EXPENSE
+                  constraints:
+                    nullable: false
+              - column:
+                  name: category_id
+                  type: BIGINT
+              - column:
+                  name: notes
+                  type: VARCHAR(500)
+        - sql:
+            sql: ALTER TABLE transactions ADD CONSTRAINT chk_transactions_type CHECK (type IN ('INCOME', 'EXPENSE'));
+        - addForeignKeyConstraint:
+            baseTableName: transactions
+            baseColumnNames: category_id
+            referencedTableName: categories
+            referencedColumnNames: id
+            constraintName: fk_transactions_category
+            onDelete: SET NULL
+        - createIndex:
+            tableName: transactions
+            indexName: idx_transactions_category_id
+            columns:
+              - column:
+                  name: category_id

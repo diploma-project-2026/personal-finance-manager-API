@@ -8,12 +8,14 @@ export function TransactionForm({
   onSave,
   busy,
   receiptMode = false,
+  allowLineItems = true,
 }: {
   categories: Category[];
   initial?: Partial<Transaction>;
   onSave: (value: Omit<Transaction, "id">) => void;
   busy?: boolean;
   receiptMode?: boolean;
+  allowLineItems?: boolean;
 }) {
   const [kind, setKind] = useState<Kind>(initial?.type || "expense"),
     [merchant, setMerchant] = useState(initial?.merchant || ""),
@@ -35,7 +37,7 @@ export function TransactionForm({
               !merchant.trim() ||
               !Number.isFinite(Number(amount)) ||
               Number(amount) <= 0 ||
-              !categories.some((c) => c.id === category && c.type === kind) ||
+              !categories.some((c) => c.id === category && c.type === kind && (c.active !== false || c.id === initial?.categoryId)) ||
               items.some(
                 (i) =>
                   !i.name.trim() ||
@@ -58,7 +60,7 @@ export function TransactionForm({
               categoryId: category,
               type: kind,
               notes,
-              items,
+              items: allowLineItems ? items : [],
             });
           }}
         >
@@ -110,7 +112,7 @@ export function TransactionForm({
             >
               <option value="">Select category</option>
               {categories
-                .filter((c) => c.type === kind)
+                .filter((c) => c.type === kind && (c.active !== false || c.id === initial?.categoryId))
                 .map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
@@ -124,6 +126,7 @@ export function TransactionForm({
               onChange={(e) => setNotes(e.target.value)}
             />
           </Field>}
+          {allowLineItems && <>
           <h3>Line items (optional)</h3>
           {items.map((item, i) => (
             <div className="item-row" key={i}>
@@ -186,6 +189,7 @@ export function TransactionForm({
           >
             + Add item
           </button>
+          </>}
           {error && (
             <p role="alert" className="error">
               {error}

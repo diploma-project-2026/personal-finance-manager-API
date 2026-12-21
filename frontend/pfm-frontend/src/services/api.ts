@@ -1,4 +1,4 @@
-import type { Data, Receipt, Transaction } from "../models";
+import type { Category, Data, Kind, Receipt, Transaction } from "../models";
 
 export const mockMode =
   (
@@ -37,6 +37,24 @@ interface BackendTransaction {
   currencyCode: string;
   transactionDate: string;
   description: string | null;
+  type: "INCOME" | "EXPENSE";
+  categoryId: number | null;
+  notes: string | null;
+}
+
+interface BackendCategory {
+  id: number;
+  name: string;
+  type: "INCOME" | "EXPENSE";
+  active: boolean;
+}
+
+function categoryIdForApi(id: string): number | null {
+  return id === "uncategorized" || id === "uncategorized-income" || !id ? null : Number(id);
+}
+
+function mapCategory(c: BackendCategory): Category {
+  return { id: String(c.id), name: c.name, type: c.type === "INCOME" ? "income" : "expense", active: c.active };
 }
 
 interface CsrfToken {
@@ -99,23 +117,25 @@ function mapUser(user: BackendUser) {
 }
 
 function mapTransaction(t: BackendTransaction): Transaction {
+  const kind: Kind = t.type === "INCOME" ? "income" : "expense";
   return {
     id: String(t.id),
     merchant: t.description ?? "",
     amount: Number(t.amount),
     date: t.transactionDate,
-    categoryId: "uncategorized",
-    type: "expense",
-    notes: "",
+    categoryId: t.categoryId == null ? (kind === "income" ? "uncategorized-income" : "uncategorized") : String(t.categoryId),
+    type: kind,
+    notes: t.notes ?? "",
   };
 }
 
 async function loadData(): Promise<Data> {
   const user = await http<BackendUser>("auth/me");
 
-  const [transactions, receipts] = await Promise.all([
+  const [transactions, receipts, categories] = await Promise.all([
     http<BackendTransaction[]>(`users/${user.id}/transactions`),
     http<Receipt[]>(`users/${user.id}/receipts`),
+    http<BackendCategory[]>(`users/${user.id}/categories`),
   ]);
 
   if (
@@ -133,6 +153,8 @@ async function loadData(): Promise<Data> {
         name: "Uncategorized",
         type: "expense",
       },
+      { id: "uncategorized-income", name: "Uncategorized income", type: "income" },
+      ...categories.map(mapCategory),
     ],
     transactions: transactions.map(mapTransaction),
     budgets: [],
@@ -224,7 +246,22 @@ export async function request<T>(
         date: transaction.date,
         amount: transaction.amount,
         items: transaction.items ?? [],
+        categoryId: categoryIdForApi(transaction.categoryId),
       });
+      return (await loadData()) as T;
+    }
+
+    if (/^categories(?:\/\d+)?$/.test(path) && ["POST", "DELETE"].includes(method)) {
+      const user = await http<BackendUser>("auth/me");
+      if (method === "POST") {
+        const category = body as Pick<Category, "name" | "type">;
+        await http(`users/${user.id}/categories`, "POST", {
+          name: category.name,
+          type: category.type.toUpperCase(),
+        });
+      } else {
+        await http(`users/${user.id}/${path}`, "DELETE");
+      }
       return (await loadData()) as T;
     }
 
@@ -244,15 +281,8 @@ export async function request<T>(
       } else {
         const transaction = body as Omit<Transaction, "id">;
 
-        if (
-          transaction.type !== "expense" ||
-          transaction.notes ||
-          transaction.items?.length
-        ) {
-          throw new ApiError(
-            400,
-            "The current MVP supports manual expenses without notes or line items.",
-          );
+        if (transaction.items?.length) {
+          throw new ApiError(400, "Line items can be saved through receipt confirmation only.");
         }
 
         await http(backendPath, method === "PATCH" ? "PUT" : "POST", {
@@ -260,6 +290,9 @@ export async function request<T>(
           currencyCode: "EUR",
           transactionDate: transaction.date,
           description: transaction.merchant,
+          type: transaction.type.toUpperCase(),
+          categoryId: categoryIdForApi(transaction.categoryId),
+          notes: transaction.notes,
         });
       }
 

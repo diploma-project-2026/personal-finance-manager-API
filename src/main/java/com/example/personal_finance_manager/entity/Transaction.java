@@ -1,5 +1,6 @@
 package com.example.personal_finance_manager.entity;
 
+import com.example.personal_finance_manager.enums.TransactionType;
 import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -37,6 +38,18 @@ public class Transaction {
 
   @Column(name = "description", length = 500)
   private String description;
+
+  @Builder.Default
+  @Enumerated(EnumType.STRING)
+  @Column(name = "type", nullable = false, length = 16)
+  private TransactionType type = TransactionType.EXPENSE;
+
+  @ManyToOne(fetch = FetchType.LAZY)
+  @JoinColumn(name = "category_id")
+  private Category category;
+
+  @Column(name = "notes", length = 500)
+  private String notes;
 
   @CreationTimestamp
   @Column(name = "created_at", nullable = false, updatable = false)

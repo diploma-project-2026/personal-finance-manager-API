@@ -19,6 +19,7 @@ export default function Overview() {
   const spending = data.categories
     .filter((c) => c.type === "expense")
     .map((c) => ({
+      id: c.id,
       name: c.name,
       amount: rows
         .filter((t) => t.categoryId === c.id)
@@ -110,7 +111,7 @@ export default function Overview() {
                   start += portion;
                   return (
                     <circle
-                      key={c.name}
+                      key={c.id}
                       cx="60"
                       cy="60"
                       r="45"
@@ -126,7 +127,7 @@ export default function Overview() {
               </svg>
               <div className="legend">
                 {spending.map((c, i) => (
-                  <div key={c.name}>
+                  <div key={c.id}>
                     <span
                       style={{ background: colors[i % colors.length] }}
                       className="dot"

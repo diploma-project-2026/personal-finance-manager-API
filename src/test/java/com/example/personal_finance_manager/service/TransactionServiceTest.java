@@ -3,9 +3,12 @@ package com.example.personal_finance_manager.service;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+import com.example.personal_finance_manager.entity.Category;
 import com.example.personal_finance_manager.entity.Currency;
 import com.example.personal_finance_manager.entity.Transaction;
 import com.example.personal_finance_manager.entity.User;
+import com.example.personal_finance_manager.enums.TransactionType;
+import com.example.personal_finance_manager.repository.CategoryRepository;
 import com.example.personal_finance_manager.repository.CurrencyRepository;
 import com.example.personal_finance_manager.repository.TransactionRepository;
 import com.example.personal_finance_manager.repository.UserRepository;
@@ -37,7 +40,70 @@ class TransactionServiceTest {
   @Mock private TransactionRepository transactionRepository;
   @Mock private UserRepository userRepository;
   @Mock private CurrencyRepository currencyRepository;
+  @Mock private CategoryRepository categoryRepository;
   @InjectMocks private TransactionService service;
+
+  @Test
+  void createsIncomeWithOwnedCategoryAndNotes() {
+    var category =
+        Category.builder().id(5L).user(user).type(TransactionType.INCOME).active(true).build();
+    when(categoryRepository.findByIdAndUserId(5L, USER_ID)).thenReturn(Optional.of(category));
+    when(userRepository.findById(USER_ID)).thenReturn(Optional.of(user));
+    when(currencyRepository.findById("EUR")).thenReturn(Optional.of(currency));
+    when(transactionRepository.save(any(Transaction.class))).thenAnswer(i -> i.getArgument(0));
+    Transaction result =
+        service.create(
+            USER_ID, AMOUNT, "EUR", DATE, "Salary", TransactionType.INCOME, 5L, "December");
+    assertEquals(TransactionType.INCOME, result.getType());
+    assertSame(category, result.getCategory());
+    assertEquals("December", result.getNotes());
+  }
+
+  @Test
+  void rejectsCategoryOfAnotherUser() {
+    when(categoryRepository.findByIdAndUserId(5L, USER_ID)).thenReturn(Optional.empty());
+    assertEquals(
+        HttpStatus.NOT_FOUND,
+        assertThrows(
+                ResponseStatusException.class,
+                () ->
+                    service.create(
+                        USER_ID, AMOUNT, "EUR", DATE, "Other", TransactionType.EXPENSE, 5L, null))
+            .getStatusCode());
+    verifyNoInteractions(transactionRepository);
+  }
+
+  @Test
+  void rejectsMismatchedCategoryType() {
+    var category =
+        Category.builder().id(5L).user(user).type(TransactionType.INCOME).active(true).build();
+    when(categoryRepository.findByIdAndUserId(5L, USER_ID)).thenReturn(Optional.of(category));
+    assertEquals(
+        HttpStatus.BAD_REQUEST,
+        assertThrows(
+                ResponseStatusException.class,
+                () ->
+                    service.create(
+                        USER_ID, AMOUNT, "EUR", DATE, "Lunch", TransactionType.EXPENSE, 5L, null))
+            .getStatusCode());
+    verifyNoInteractions(transactionRepository);
+  }
+
+  @Test
+  void rejectsArchivedCategoryForNewTransaction() {
+    var category =
+        Category.builder().id(5L).user(user).type(TransactionType.EXPENSE).active(false).build();
+    when(categoryRepository.findByIdAndUserId(5L, USER_ID)).thenReturn(Optional.of(category));
+    assertEquals(
+        HttpStatus.BAD_REQUEST,
+        assertThrows(
+                ResponseStatusException.class,
+                () ->
+                    service.create(
+                        USER_ID, AMOUNT, "EUR", DATE, "Lunch", TransactionType.EXPENSE, 5L, null))
+            .getStatusCode());
+    verifyNoInteractions(transactionRepository);
+  }
 
   @Test
   void createsTransactionWithRequestedAmountAndOwner() {

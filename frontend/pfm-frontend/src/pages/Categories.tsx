@@ -12,23 +12,23 @@ export default function Categories() {
       <Heading title="Categories" subtitle="Organize income and expenses" />
       <div className="two-col">
         <Card title="Your categories">
-          {data?.categories.map((c) => (
+          {data?.categories.filter(c => c.active !== false).map((c) => (
             <div className="spread budget-row" key={c.id}>
               <span>
                 {c.name} · {c.type}
               </span>
-              <button
+              {!c.id.startsWith("uncategorized") && <button
                 className="danger"
                 disabled={pending > 0}
                 onClick={() => {
-                  if (confirm("Delete category?"))
+                  if (confirm("Archive category? Existing transactions keep their category."))
                     void dispatch(
                       mutate({ path: `categories/${c.id}`, method: "DELETE" }),
                     );
                 }}
               >
-                Delete
-              </button>
+                Archive
+              </button>}
             </div>
           ))}
         </Card>
