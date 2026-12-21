@@ -1,0 +1,15 @@
+databaseChangeLog:
+  - changeSet:
+      id: receipt-transaction-on-delete-set-null
+      author: pfm
+      changes:
+        - dropForeignKeyConstraint:
+            baseTableName: receipts
+            constraintName: fk_receipts_transaction
+        - addForeignKeyConstraint:
+            baseTableName: receipts
+            baseColumnNames: transaction_id
+            referencedTableName: transactions
+            referencedColumnNames: id
+            constraintName: fk_receipts_transaction
+            onDelete: SET NULL

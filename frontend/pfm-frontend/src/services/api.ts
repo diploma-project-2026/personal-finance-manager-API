@@ -1,4 +1,4 @@
-import type { Data, Transaction } from "../models";
+import type { Data, Receipt, Transaction } from "../models";
 
 export const mockMode =
   (
@@ -82,7 +82,7 @@ async function http<T>(
   if (!response.ok) {
     throw new ApiError(
       response.status,
-      messages[response.status] || "Request failed",
+      (typeof data?.message === "string" ? data.message : messages[response.status]) || "Request failed",
     );
   }
 
@@ -113,9 +113,10 @@ function mapTransaction(t: BackendTransaction): Transaction {
 async function loadData(): Promise<Data> {
   const user = await http<BackendUser>("auth/me");
 
-  const transactions = await http<BackendTransaction[]>(
-    `users/${user.id}/transactions`,
-  );
+  const [transactions, receipts] = await Promise.all([
+    http<BackendTransaction[]>(`users/${user.id}/transactions`),
+    http<Receipt[]>(`users/${user.id}/receipts`),
+  ]);
 
   if (
     user.currencyCode !== "EUR" ||
@@ -136,8 +137,56 @@ async function loadData(): Promise<Data> {
     transactions: transactions.map(mapTransaction),
     budgets: [],
     goals: [],
-    receipts: [],
+    receipts: receipts.map(normalizeReceipt),
   };
+}
+
+function normalizeReceipt(receipt: Receipt): Receipt {
+  return {
+    ...receipt,
+    merchant: receipt.merchant ?? "",
+    date: receipt.date ?? "",
+    amount: receipt.amount ?? 0,
+    items: (receipt.items ?? []).map((item) => ({
+      ...item,
+      quantity: item.quantity ?? 1,
+      price: item.price ?? 0,
+    })),
+  };
+}
+
+interface ReceiptUploadInit {
+  receiptId: number;
+  uploadUrl: string;
+  apiKey: string;
+  timestamp: number;
+  publicId: string;
+  signature: string;
+}
+
+export async function uploadReceipt(file: File): Promise<Receipt> {
+  const user = await http<BackendUser>("auth/me");
+  const path = `users/${user.id}/receipts`;
+  const init = await http<ReceiptUploadInit>(`${path}/upload-init`, "POST");
+  const form = new FormData();
+  form.append("file", file);
+  form.append("api_key", init.apiKey);
+  form.append("timestamp", String(init.timestamp));
+  form.append("public_id", init.publicId);
+  form.append("signature", init.signature);
+  form.append("overwrite", "false");
+  const response = await fetch(init.uploadUrl, {
+    method: "POST",
+    credentials: "omit",
+    body: form,
+  });
+  const result = await response.json().catch(() => undefined);
+  if (!response.ok || result?.public_id !== init.publicId) {
+    throw new ApiError(response.status, "Cloudinary image upload failed.");
+  }
+  return normalizeReceipt(await http<Receipt>(
+    `${path}/${init.receiptId}/upload-complete`, "POST", { publicId: init.publicId },
+  ));
 }
 
 export async function request<T>(
@@ -157,6 +206,26 @@ export async function request<T>(
 
     if (path === "auth/logout") {
       return await http<T>(path, method);
+    }
+
+    if (/^receipts(?:\/\d+)?$/.test(path) && method === "GET") {
+      const user = await http<BackendUser>("auth/me");
+      if (path === "receipts") {
+        return (await http<Receipt[]>(`users/${user.id}/receipts`)).map(normalizeReceipt) as T;
+      }
+      return normalizeReceipt(await http<Receipt>(`users/${user.id}/${path}`)) as T;
+    }
+
+    if (/^receipts\/\d+\/confirm$/.test(path) && method === "POST") {
+      const user = await http<BackendUser>("auth/me");
+      const transaction = body as Omit<Transaction, "id">;
+      await http(`users/${user.id}/${path}`, method, {
+        merchant: transaction.merchant,
+        date: transaction.date,
+        amount: transaction.amount,
+        items: transaction.items ?? [],
+      });
+      return (await loadData()) as T;
     }
 
     if (path === "data") {

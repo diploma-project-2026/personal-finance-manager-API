@@ -7,11 +7,13 @@ export function TransactionForm({
   initial,
   onSave,
   busy,
+  receiptMode = false,
 }: {
   categories: Category[];
   initial?: Partial<Transaction>;
   onSave: (value: Omit<Transaction, "id">) => void;
   busy?: boolean;
+  receiptMode?: boolean;
 }) {
   const [kind, setKind] = useState<Kind>(initial?.type || "expense"),
     [merchant, setMerchant] = useState(initial?.merchant || ""),
@@ -62,6 +64,7 @@ export function TransactionForm({
         >
           <Field label="Type">
             <select
+              disabled={receiptMode}
               value={kind}
               onChange={(e) => {
                 setKind(e.target.value as Kind);
@@ -115,12 +118,12 @@ export function TransactionForm({
                 ))}
             </select>
           </Field>
-          <Field label="Notes (optional)">
+          {!receiptMode && <Field label="Notes (optional)">
             <textarea
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
             />
-          </Field>
+          </Field>}
           <h3>Line items (optional)</h3>
           {items.map((item, i) => (
             <div className="item-row" key={i}>

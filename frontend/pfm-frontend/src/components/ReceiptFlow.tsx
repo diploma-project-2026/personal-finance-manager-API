@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { request } from "../services/api";
+import { mockMode, request, uploadReceipt } from "../services/api";
 import {
   useFinance,
   useAppDispatch,
@@ -35,7 +35,7 @@ export function ReceiptFlow({ initial }: { initial?: Receipt }) {
           clearInterval(timer);
           dispatch(reportError(e.message));
         });
-    }, 700);
+    }, mockMode ? 700 : 2000);
     return () => clearInterval(timer);
   }, [receipt?.id, receipt?.status, dispatch]);
   async function upload(file: File | undefined) {
@@ -49,6 +49,11 @@ export function ReceiptFlow({ initial }: { initial?: Receipt }) {
     }
     setBusy(true);
     try {
+      if (!mockMode) {
+        setReceipt(await uploadReceipt(file));
+        await dispatch(load());
+        return;
+      }
       const image = await new Promise<string>((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = () => resolve(String(reader.result));
@@ -71,10 +76,11 @@ export function ReceiptFlow({ initial }: { initial?: Receipt }) {
   }
   return (
     <>
-      <p className="notice">
-        Demo mode: recognition returns sample data, not actual OCR. Review and
-        correct all fields before saving.
-      </p>
+      {mockMode ? (
+        <p className="notice">Demo mode: recognition returns sample data, not actual OCR. Review and correct all fields before saving.</p>
+      ) : (
+        <p className="notice">Your receipt will be processed automatically. Review and correct all extracted information before saving.</p>
+      )}
       <Card title="1. Upload receipt">
         <label className="upload">
           <strong>Choose a receipt image</strong>
@@ -86,22 +92,22 @@ export function ReceiptFlow({ initial }: { initial?: Receipt }) {
             onChange={(e) => void upload(e.target.files?.[0])}
           />
         </label>
-        <label className="checkbox-line">
+        {mockMode && <label className="checkbox-line">
           <input
             type="checkbox"
             checked={simulateFailure}
             onChange={(e) => setSimulateFailure(e.target.checked)}
           />{" "}
           Simulate processing failure (review only)
-        </label>
+        </label>}
         {busy && <Loading />}
         {receipt && (
           <div className="receipt-preview">
-            <img src={receipt.image} alt="Uploaded receipt" />
+            {receipt.image && <img src={receipt.image} alt="Uploaded receipt" />}
             <div>
               <p>{receipt.fileName}</p>
               <p className="status">Status: {receipt.status}</p>
-              {receipt.status === "PROCESSING" && <Loading />}
+              {["UPLOADED", "PROCESSING", "PENDING_UPLOAD"].includes(receipt.status) && <Loading />}
               {receipt.status === "FAILED" && (
                 <p role="alert">
                   Recognition failed. Upload again or use manual entry.
@@ -119,13 +125,17 @@ export function ReceiptFlow({ initial }: { initial?: Receipt }) {
       {receipt?.status === "DONE" && !receipt.transactionId && data && (
         <>
           <h2>2. Review and edit information</h2>
+          {!mockMode && receipt.currencyCode !== "EUR" && (
+            <p className="notice">Detected currency: {receipt.currencyCode || "unknown"}. Verify the currency and enter the correct EUR amount before saving.</p>
+          )}
           <TransactionForm
             key={receipt.id}
+            receiptMode={!mockMode}
             categories={data.categories}
             initial={{
               merchant: receipt.merchant,
               date: receipt.date,
-              amount: receipt.amount,
+              amount: mockMode || receipt.currencyCode === "EUR" ? receipt.amount || undefined : undefined,
               categoryId: receipt.categoryId,
               type: "expense",
               items: receipt.items,

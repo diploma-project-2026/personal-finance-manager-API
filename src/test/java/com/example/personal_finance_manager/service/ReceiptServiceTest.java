@@ -70,7 +70,14 @@ class ReceiptServiceTest {
     assertEquals("test-signature", result.signature());
     verify(cloudinary)
         .apiSignRequest(
-            eq(Map.of("timestamp", result.timestamp(), "public_id", result.publicId())),
+            eq(
+                Map.of(
+                    "timestamp",
+                    result.timestamp(),
+                    "public_id",
+                    result.publicId(),
+                    "overwrite",
+                    "false")),
             eq("not-a-real-secret"),
             eq(2));
     verify(receiptRepository)

@@ -58,6 +58,7 @@ public class ReceiptService {
     params.put("timestamp", timestamp);
 
     params.put("public_id", publicId);
+    params.put("overwrite", "false");
 
     String signature = cloudinary.apiSignRequest(params, apiSecret, 2);
 

@@ -34,6 +34,7 @@ export interface Goal {
 export interface Receipt {
   id: string;
   transactionId?: string;
+  currencyCode?: string | null;
   fileName: string;
   image: string;
   status: "PENDING_UPLOAD" | "UPLOADED" | "PROCESSING" | "DONE" | "FAILED";
