@@ -1,0 +1,13 @@
+databaseChangeLog:
+  - changeSet:
+      id: add-recognized-currency-raw
+      author: student
+      changes:
+        - addColumn:
+            tableName: receipts
+            columns:
+              - column:
+                  name: recognized_currency_raw
+                  type: varchar(3)
+                  constraints:
+                    nullable: true

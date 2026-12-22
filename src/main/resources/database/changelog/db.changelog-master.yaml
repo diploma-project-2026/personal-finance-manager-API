@@ -19,3 +19,6 @@ databaseChangeLog:
 
   - includeAll:
       path: database/changelog/V1.6
+
+  - includeAll:
+      path: database/changelog/V1.7

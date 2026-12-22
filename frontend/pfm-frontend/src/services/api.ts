@@ -1,16 +1,24 @@
-import type { Budget, Category, Data, Goal, Kind, Receipt, Transaction } from "../models";
+import type {
+  Budget,
+  Category,
+  Data,
+  Goal,
+  Kind,
+  Receipt,
+  Transaction,
+} from "../models";
 
 export const mockMode =
-  (
-    import.meta as ImportMeta & {
-      env: { MODE: string };
-    }
-  ).env.MODE === "mock";
+    (
+        import.meta as ImportMeta & {
+          env: { MODE: string };
+        }
+    ).env.MODE === "mock";
 
 export class ApiError extends Error {
   constructor(
-    public status: number,
-    message: string,
+      public status: number,
+      message: string,
   ) {
     super(message);
   }
@@ -50,11 +58,20 @@ interface BackendCategory {
 }
 
 function categoryIdForApi(id: string): number | null {
-  return id === "uncategorized" || id === "uncategorized-income" || !id ? null : Number(id);
+  return id === "uncategorized" ||
+  id === "uncategorized-income" ||
+  !id
+      ? null
+      : Number(id);
 }
 
 function mapCategory(c: BackendCategory): Category {
-  return { id: String(c.id), name: c.name, type: c.type === "INCOME" ? "income" : "expense", active: c.active };
+  return {
+    id: String(c.id),
+    name: c.name,
+    type: c.type === "INCOME" ? "income" : "expense",
+    active: c.active,
+  };
 }
 
 interface CsrfToken {
@@ -63,15 +80,18 @@ interface CsrfToken {
 }
 
 async function http<T>(
-  path: string,
-  method = "GET",
-  body?: unknown,
+    path: string,
+    method = "GET",
+    body?: unknown,
 ): Promise<T> {
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
   };
 
-  if (!mockMode && !["GET", "HEAD", "OPTIONS"].includes(method)) {
+  if (
+      !mockMode &&
+      !["GET", "HEAD", "OPTIONS"].includes(method)
+  ) {
     const csrf = await http<CsrfToken>("auth/csrf");
     headers[csrf.headerName] = csrf.token;
   }
@@ -80,7 +100,9 @@ async function http<T>(
     method,
     credentials: "same-origin",
     headers,
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: body === undefined
+        ? undefined
+        : JSON.stringify(body),
   });
 
   const content = await response.text();
@@ -93,14 +115,23 @@ async function http<T>(
     data = undefined;
   }
 
-  if (response.status === 401 && !path.startsWith("auth/")) {
-    window.dispatchEvent(new Event("pfm:session-expired"));
+  if (
+      response.status === 401 &&
+      !path.startsWith("auth/")
+  ) {
+    window.dispatchEvent(
+        new Event("pfm:session-expired"),
+    );
   }
 
   if (!response.ok) {
     throw new ApiError(
-      response.status,
-      (typeof data?.message === "string" ? data.message : messages[response.status]) || "Request failed",
+        response.status,
+        (
+            typeof data?.message === "string"
+                ? data.message
+                : messages[response.status]
+        ) || "Request failed",
     );
   }
 
@@ -116,14 +147,25 @@ function mapUser(user: BackendUser) {
   };
 }
 
-function mapTransaction(t: BackendTransaction): Transaction {
-  const kind: Kind = t.type === "INCOME" ? "income" : "expense";
+function mapTransaction(
+    t: BackendTransaction,
+): Transaction {
+  const kind: Kind =
+      t.type === "INCOME" ? "income" : "expense";
+
   return {
     id: String(t.id),
     merchant: t.description ?? "",
     amount: Number(t.amount),
     date: t.transactionDate,
-    categoryId: t.categoryId == null ? (kind === "income" ? "uncategorized-income" : "uncategorized") : String(t.categoryId),
+
+    categoryId:
+        t.categoryId == null
+            ? kind === "income"
+                ? "uncategorized-income"
+                : "uncategorized"
+            : String(t.categoryId),
+
     type: kind,
     notes: t.notes ?? "",
   };
@@ -132,32 +174,61 @@ function mapTransaction(t: BackendTransaction): Transaction {
 async function loadData(): Promise<Data> {
   const user = await http<BackendUser>("auth/me");
 
-  const [transactions, receipts, categories, budgets, goals] = await Promise.all([
-    http<BackendTransaction[]>(`users/${user.id}/transactions`),
-    http<Receipt[]>(`users/${user.id}/receipts`),
-    http<BackendCategory[]>(`users/${user.id}/categories`),
-    http<Budget[]>(`users/${user.id}/budgets`),
-    http<Goal[]>(`users/${user.id}/goals`),
+  const [
+    transactions,
+    receipts,
+    categories,
+    budgets,
+    goals,
+  ] = await Promise.all([
+    http<BackendTransaction[]>(
+        `users/${user.id}/transactions`,
+    ),
+
+    http<Receipt[]>(
+        `users/${user.id}/receipts`,
+    ),
+
+    http<BackendCategory[]>(
+        `users/${user.id}/categories`,
+    ),
+
+    http<Budget[]>(
+        `users/${user.id}/budgets`,
+    ),
+
+    http<Goal[]>(
+        `users/${user.id}/goals`,
+    ),
   ]);
 
   if (
-    user.currencyCode !== "EUR" ||
-    transactions.some((t) => t.currencyCode !== "EUR")
+      user.currencyCode !== "EUR" ||
+      transactions.some((t) => t.currencyCode !== "EUR")
   ) {
-    throw new ApiError(400, "The current MVP supports EUR only.");
+    throw new ApiError(
+        400,
+        "The current MVP supports EUR only.",
+    );
   }
 
   return {
     currency: "EUR",
+
     categories: [
       {
         id: "uncategorized",
         name: "Uncategorized",
         type: "expense",
       },
-      { id: "uncategorized-income", name: "Uncategorized income", type: "income" },
+      {
+        id: "uncategorized-income",
+        name: "Uncategorized income",
+        type: "income",
+      },
       ...categories.map(mapCategory),
     ],
+
     transactions: transactions.map(mapTransaction),
     budgets,
     goals,
@@ -165,16 +236,27 @@ async function loadData(): Promise<Data> {
   };
 }
 
+// Preserve unknown OCR values instead of
+// automatically replacing them with zero.
+
 function normalizeReceipt(receipt: Receipt): Receipt {
   return {
     ...receipt,
+
     merchant: receipt.merchant ?? "",
+
     date: receipt.date ?? "",
-    amount: receipt.amount ?? 0,
+
+    amount: receipt.amount ?? null,
+
     items: (receipt.items ?? []).map((item) => ({
       ...item,
-      quantity: item.quantity ?? 1,
-      price: item.price ?? 0,
+
+      quantity: item.quantity ?? null,
+
+      price: item.price ?? null,
+
+      totalAmount: item.totalAmount ?? null,
     })),
   };
 }
@@ -188,43 +270,87 @@ interface ReceiptUploadInit {
   signature: string;
 }
 
-export async function uploadReceipt(file: File): Promise<Receipt> {
+export async function uploadReceipt(
+    file: File,
+): Promise<Receipt> {
   const user = await http<BackendUser>("auth/me");
+
   const path = `users/${user.id}/receipts`;
-  const init = await http<ReceiptUploadInit>(`${path}/upload-init`, "POST");
+
+  const init = await http<ReceiptUploadInit>(
+      `${path}/upload-init`,
+      "POST",
+  );
+
   const form = new FormData();
+
   form.append("file", file);
   form.append("api_key", init.apiKey);
   form.append("timestamp", String(init.timestamp));
   form.append("public_id", init.publicId);
   form.append("signature", init.signature);
   form.append("overwrite", "false");
+
   const response = await fetch(init.uploadUrl, {
     method: "POST",
     credentials: "omit",
     body: form,
   });
-  const result = await response.json().catch(() => undefined);
-  if (!response.ok || result?.public_id !== init.publicId) {
-    throw new ApiError(response.status, "Cloudinary image upload failed.");
+
+  const result = await response.json().catch(
+      () => undefined,
+  );
+
+  if (
+      !response.ok ||
+      result?.public_id !== init.publicId
+  ) {
+    throw new ApiError(
+        response.status,
+        "Cloudinary image upload failed.",
+    );
   }
-  return normalizeReceipt(await http<Receipt>(
-    `${path}/${init.receiptId}/upload-complete`, "POST", { publicId: init.publicId },
-  ));
+
+  return normalizeReceipt(
+      await http<Receipt>(
+          `${path}/${init.receiptId}/upload-complete`,
+          "POST",
+          {
+            publicId: init.publicId,
+          },
+      ),
+  );
 }
 
 export async function request<T>(
-  path: string,
-  method = "GET",
-  body?: unknown,
+    path: string,
+    method = "GET",
+    body?: unknown,
 ): Promise<T> {
   try {
     if (mockMode) {
-      return await http<T>(path, method, body);
+      return await http<T>(
+          path,
+          method,
+          body,
+      );
     }
 
-    if (["auth/login", "auth/register", "auth/me"].includes(path)) {
-      const user = await http<BackendUser>(path, method, body);
+    // Authentication
+
+    if (
+        [
+          "auth/login",
+          "auth/register",
+          "auth/me",
+        ].includes(path)
+    ) {
+      const user = await http<BackendUser>(
+          path,
+          method,
+          body,
+      );
+
       return mapUser(user) as T;
     }
 
@@ -232,107 +358,218 @@ export async function request<T>(
       return await http<T>(path, method);
     }
 
-    if (/^receipts(?:\/\d+)?$/.test(path) && method === "GET") {
-      const user = await http<BackendUser>("auth/me");
+    // Receipt retrieval
+
+    if (
+        /^receipts(?:\/\d+)?$/.test(path) &&
+        method === "GET"
+    ) {
+      const user = await http<BackendUser>(
+          "auth/me",
+      );
+
       if (path === "receipts") {
-        return (await http<Receipt[]>(`users/${user.id}/receipts`)).map(normalizeReceipt) as T;
+        return (
+            await http<Receipt[]>(
+                `users/${user.id}/receipts`,
+            )
+        ).map(normalizeReceipt) as T;
       }
-      return normalizeReceipt(await http<Receipt>(`users/${user.id}/${path}`)) as T;
+
+      return normalizeReceipt(
+          await http<Receipt>(
+              `users/${user.id}/${path}`,
+          ),
+      ) as T;
     }
 
-    if (/^receipts\/\d+\/confirm$/.test(path) && method === "POST") {
-      const user = await http<BackendUser>("auth/me");
-      const transaction = body as Omit<Transaction, "id">;
-      await http(`users/${user.id}/${path}`, method, {
-        merchant: transaction.merchant,
-        date: transaction.date,
-        amount: transaction.amount,
-        items: transaction.items ?? [],
-        categoryId: categoryIdForApi(transaction.categoryId),
-      });
+    // Receipt confirmation
+
+    if (
+        /^receipts\/\d+\/confirm$/.test(path) &&
+        method === "POST"
+    ) {
+      const user = await http<BackendUser>(
+          "auth/me",
+      );
+
+      const transaction =
+          body as Omit<Transaction, "id">;
+
+      await http(
+          `users/${user.id}/${path}`,
+          method,
+          {
+            merchant: transaction.merchant,
+            date: transaction.date,
+            amount: transaction.amount,
+            items: transaction.items ?? [],
+            categoryId: categoryIdForApi(
+                transaction.categoryId,
+            ),
+          },
+      );
+
       return (await loadData()) as T;
     }
 
-    if (/^categories(?:\/\d+)?$/.test(path) && ["POST", "DELETE"].includes(method)) {
-      const user = await http<BackendUser>("auth/me");
+    // Categories
+
+    if (
+        /^categories(?:\/\d+)?$/.test(path) &&
+        ["POST", "DELETE"].includes(method)
+    ) {
+      const user = await http<BackendUser>(
+          "auth/me",
+      );
+
       if (method === "POST") {
-        const category = body as Pick<Category, "name" | "type">;
-        await http(`users/${user.id}/categories`, "POST", {
-          name: category.name,
-          type: category.type.toUpperCase(),
-        });
+        const category =
+            body as Pick<Category, "name" | "type">;
+
+        await http(
+            `users/${user.id}/categories`,
+            "POST",
+            {
+              name: category.name,
+              type: category.type.toUpperCase(),
+            },
+        );
       } else {
-        await http(`users/${user.id}/${path}`, "DELETE");
+        await http(
+            `users/${user.id}/${path}`,
+            "DELETE",
+        );
       }
+
       return (await loadData()) as T;
     }
 
-    if (/^(budgets|goals)(?:\/\d+)?$/.test(path) && ["POST", "PATCH", "DELETE"].includes(method)) {
-      const user = await http<BackendUser>("auth/me");
-      const backendPath = `users/${user.id}/${path}`;
+    // Budgets and goals
+
+    if (
+        /^(budgets|goals)(?:\/\d+)?$/.test(path) &&
+        ["POST", "PATCH", "DELETE"].includes(method)
+    ) {
+      const user = await http<BackendUser>(
+          "auth/me",
+      );
+
+      const backendPath =
+          `users/${user.id}/${path}`;
+
       if (method === "DELETE") {
-        await http(backendPath, "DELETE");
+        await http(
+            backendPath,
+            "DELETE",
+        );
       } else if (path.startsWith("budgets")) {
-        const budget = body as Omit<Budget, "id">;
-        await http(backendPath, method === "PATCH" ? "PUT" : "POST", {
-          categoryId: categoryIdForApi(budget.categoryId),
-          month: budget.month,
-          limit: budget.limit,
-        });
+        const budget =
+            body as Omit<Budget, "id">;
+
+        await http(
+            backendPath,
+            method === "PATCH" ? "PUT" : "POST",
+            {
+              categoryId: categoryIdForApi(
+                  budget.categoryId,
+              ),
+              month: budget.month,
+              limit: budget.limit,
+            },
+        );
       } else {
-        const goal = body as Omit<Goal, "id">;
-        await http(backendPath, method === "PATCH" ? "PUT" : "POST", {
-          name: goal.name,
-          target: goal.target,
-          contribution: goal.saved,
-        });
+        const goal =
+            body as Omit<Goal, "id">;
+
+        await http(
+            backendPath,
+            method === "PATCH" ? "PUT" : "POST",
+            {
+              name: goal.name,
+              target: goal.target,
+              contribution: goal.saved,
+            },
+        );
       }
+
       return (await loadData()) as T;
     }
+
+    // Load application data
 
     if (path === "data") {
       return (await loadData()) as T;
     }
 
+    // Transactions
+
     if (
-      /^transactions(?:\/\d+)?$/.test(path) &&
-      ["POST", "PATCH", "DELETE"].includes(method)
+        /^transactions(?:\/\d+)?$/.test(path) &&
+        ["POST", "PATCH", "DELETE"].includes(method)
     ) {
-      const user = await http<BackendUser>("auth/me");
-      const backendPath = `users/${user.id}/${path}`;
+      const user = await http<BackendUser>(
+          "auth/me",
+      );
+
+      const backendPath =
+          `users/${user.id}/${path}`;
 
       if (method === "DELETE") {
-        await http(backendPath, "DELETE");
+        await http(
+            backendPath,
+            "DELETE",
+        );
       } else {
-        const transaction = body as Omit<Transaction, "id">;
+        const transaction =
+            body as Omit<Transaction, "id">;
 
         if (transaction.items?.length) {
-          throw new ApiError(400, "Line items can be saved through receipt confirmation only.");
+          throw new ApiError(
+              400,
+              "Line items can be saved through receipt confirmation only.",
+          );
         }
 
-        await http(backendPath, method === "PATCH" ? "PUT" : "POST", {
-          amount: transaction.amount,
-          currencyCode: "EUR",
-          transactionDate: transaction.date,
-          description: transaction.merchant,
-          type: transaction.type.toUpperCase(),
-          categoryId: categoryIdForApi(transaction.categoryId),
-          notes: transaction.notes,
-        });
+        await http(
+            backendPath,
+            method === "PATCH" ? "PUT" : "POST",
+            {
+              amount: transaction.amount,
+              currencyCode: "EUR",
+              transactionDate: transaction.date,
+              description: transaction.merchant,
+              type: transaction.type.toUpperCase(),
+              categoryId: categoryIdForApi(
+                  transaction.categoryId,
+              ),
+              notes: transaction.notes,
+            },
+        );
       }
 
       return (await loadData()) as T;
     }
 
     throw new ApiError(
-      501,
-      "This feature is not available in the current MVP.",
+        501,
+        "This feature is not available in the current MVP.",
     );
+
   } catch (e) {
-    console.error("API request failed", path, e);
+    console.error(
+        "API request failed",
+        path,
+        e,
+    );
 
-    if (e instanceof ApiError) throw e;
+    if (e instanceof ApiError) {
+      throw e;
+    }
 
-    throw new ApiError(0, "Network error. Check your connection and retry.");
+    throw new ApiError(
+        0,
+        "Network error. Check your connection and retry.",
+    );
   }
 }

@@ -18,7 +18,8 @@ class DateFallback:
     """
 
     NUMERIC_DATE_PATTERNS = [
-        # 2025-04-07
+
+        # 2025-04-07 / 2025.04.07 / 2025/04/07
         re.compile(
             r"\b"
             r"(?P<year>\d{4})"
@@ -38,6 +39,18 @@ class DateFallback:
             r"[-./]"
             r"(?P<year>\d{4})"
             r"\b"
+        ),
+
+        # 2020 03 16
+        # 2024 09 24 20:02:34
+        re.compile(
+            r"\b"
+            r"(?P<year>20\d{2})"
+            r"\s+"
+            r"(?P<month>\d{1,2})"
+            r"\s+"
+            r"(?P<day>\d{1,2})"
+            r"(?=\s+\d{1,2}:\d{2}\b|\s*$)"
         ),
     ]
 
@@ -108,7 +121,10 @@ class DateFallback:
         fallback_confidence: float = 0.70,
     ):
         self.row_tolerance = row_tolerance
-        self.fallback_confidence = fallback_confidence
+
+        self.fallback_confidence = (
+            fallback_confidence
+        )
 
     # =========================================================
     # PUBLIC
@@ -126,8 +142,7 @@ class DateFallback:
         ]
 
         # -----------------------------------------------------
-        # If LayoutLMv3 already found a usable DATE,
-        # do not add another one.
+        # Keep existing valid semantic DATE predictions
         # -----------------------------------------------------
 
         existing_date = self._find_existing_date(
@@ -139,6 +154,10 @@ class DateFallback:
 
         if not ocr_words:
             return result
+
+        # -----------------------------------------------------
+        # Group OCR words into rows
+        # -----------------------------------------------------
 
         rows = self._group_ocr_rows(
             ocr_words
@@ -155,14 +174,15 @@ class DateFallback:
             if candidate is None:
                 continue
 
-            candidates.append(
-                candidate
-            )
+            candidates.append(candidate)
 
         if not candidates:
             return result
 
-        # Prefer higher-scoring candidate.
+        # -----------------------------------------------------
+        # Select the best date candidate
+        # -----------------------------------------------------
+
         candidates.sort(
             key=lambda item: (
                 -item["score"],
@@ -173,29 +193,13 @@ class DateFallback:
         best = candidates[0]
 
         result.append({
-            "text": best[
-                "text"
-            ],
-
-            "normalized_date": best[
-                "normalized_date"
-            ],
-
-            "bbox": best[
-                "bbox"
-            ],
-
-            "line_index": best.get(
-                "line_index"
-            ),
-
+            "text": best["text"],
+            "normalized_date": best["normalized_date"],
+            "bbox": best["bbox"],
+            "line_index": best.get("line_index"),
             "label": "DATE",
-
-            "confidence":
-                self.fallback_confidence,
-
-            "source":
-                "date_fallback",
+            "confidence": self.fallback_confidence,
+            "source": "date_fallback",
         })
 
         return result
@@ -211,25 +215,18 @@ class DateFallback:
 
         for item in predictions:
 
-            if item.get(
-                "label"
-            ) != "DATE":
+            if item.get("label") != "DATE":
                 continue
 
             text = str(
-                item.get(
-                    "text",
-                    ""
-                )
+                item.get("text", "")
             ).strip()
 
             if not text:
                 continue
 
-            normalized = (
-                self._parse_date_text(
-                    text
-                )
+            normalized = self._parse_date_text(
+                text
             )
 
             if normalized is not None:
@@ -251,16 +248,12 @@ class DateFallback:
 
         sorted_row = sorted(
             row,
-            key=lambda word:
-            word["bbox"][0]
+            key=lambda word: word["bbox"][0],
         )
 
         texts = [
             str(
-                word.get(
-                    "text",
-                    ""
-                )
+                word.get("text", "")
             ).strip()
             for word in sorted_row
         ]
@@ -278,10 +271,8 @@ class DateFallback:
             texts
         )
 
-        normalized_date = (
-            self._parse_date_text(
-                row_text
-            )
+        normalized_date = self._parse_date_text(
+            row_text
         )
 
         if normalized_date is None:
@@ -300,24 +291,15 @@ class DateFallback:
         if bbox is None:
             return None
 
-        # Prefer rows near the top half of the receipt.
-        # Date is usually metadata, not a footer value.
         score = 1.0
 
         return {
             "text": row_text,
-
-            "normalized_date":
-                normalized_date,
-
+            "normalized_date": normalized_date,
             "bbox": bbox,
-
-            "line_index": sorted_row[
-                0
-            ].get(
+            "line_index": sorted_row[0].get(
                 "line_index"
             ),
-
             "score": score,
         }
 
@@ -334,8 +316,7 @@ class DateFallback:
             return None
 
         cleaned = (
-            text
-            .strip()
+            text.strip()
             .replace(",", " ")
         )
 
@@ -346,12 +327,10 @@ class DateFallback:
         )
 
         # -----------------------------------------------------
-        # YYYY-MM-DD
+        # Numeric date formats
         # -----------------------------------------------------
 
-        for index, pattern in enumerate(
-            self.NUMERIC_DATE_PATTERNS
-        ):
+        for pattern in self.NUMERIC_DATE_PATTERNS:
 
             match = pattern.search(
                 cleaned
@@ -363,21 +342,15 @@ class DateFallback:
             try:
 
                 year = int(
-                    match.group(
-                        "year"
-                    )
+                    match.group("year")
                 )
 
                 month = int(
-                    match.group(
-                        "month"
-                    )
+                    match.group("month")
                 )
 
                 day = int(
-                    match.group(
-                        "day"
-                    )
+                    match.group("day")
                 )
 
                 date_value = datetime(
@@ -403,12 +376,9 @@ class DateFallback:
 
         if match is not None:
 
-            month_name = (
-                match.group(
-                    "month"
-                )
-                .upper()
-            )
+            month_name = match.group(
+                "month"
+            ).upper()
 
             month = self.MONTH_NAMES.get(
                 month_name
@@ -419,15 +389,11 @@ class DateFallback:
                 try:
 
                     day = int(
-                        match.group(
-                            "day"
-                        )
+                        match.group("day")
                     )
 
                     year = int(
-                        match.group(
-                            "year"
-                        )
+                        match.group("year")
                     )
 
                     date_value = datetime(
@@ -455,12 +421,9 @@ class DateFallback:
 
         if match is not None:
 
-            month_name = (
-                match.group(
-                    "month"
-                )
-                .upper()
-            )
+            month_name = match.group(
+                "month"
+            ).upper()
 
             month = self.MONTH_NAMES.get(
                 month_name
@@ -471,15 +434,11 @@ class DateFallback:
                 try:
 
                     day = int(
-                        match.group(
-                            "day"
-                        )
+                        match.group("day")
                     )
 
                     year = int(
-                        match.group(
-                            "year"
-                        )
+                        match.group("year")
                     )
 
                     date_value = datetime(
@@ -511,16 +470,10 @@ class DateFallback:
             for word in words
             if (
                 str(
-                    word.get(
-                        "text",
-                        ""
-                    )
+                    word.get("text", "")
                 ).strip()
-
                 and self._valid_bbox(
-                    word.get(
-                        "bbox"
-                    )
+                    word.get("bbox")
                 )
             )
         ]
@@ -528,11 +481,9 @@ class DateFallback:
         sorted_words = sorted(
             valid_words,
             key=lambda word: (
-                self._center_y(
-                    word["bbox"]
-                ),
+                self._center_y(word["bbox"]),
                 word["bbox"][0],
-            )
+            ),
         )
 
         rows = []
@@ -551,20 +502,15 @@ class DateFallback:
                     break
 
             if matched_row is None:
-                rows.append(
-                    [word]
-                )
+                rows.append([word])
 
             else:
-                matched_row.append(
-                    word
-                )
+                matched_row.append(word)
 
         for row in rows:
 
             row.sort(
-                key=lambda word:
-                word["bbox"][0]
+                key=lambda word: word["bbox"][0]
             )
 
         return rows
@@ -575,9 +521,7 @@ class DateFallback:
         row: list[dict],
     ) -> bool:
 
-        word_bbox = word[
-            "bbox"
-        ]
+        word_bbox = word["bbox"]
 
         word_center = self._center_y(
             word_bbox
@@ -585,18 +529,14 @@ class DateFallback:
 
         row_center = sum(
             self._center_y(
-                row_word[
-                    "bbox"
-                ]
+                row_word["bbox"]
             )
             for row_word in row
         ) / len(row)
 
         avg_height = sum(
             self._height(
-                row_word[
-                    "bbox"
-                ]
+                row_word["bbox"]
             )
             for row_word in row
         ) / len(row)
@@ -617,10 +557,7 @@ class DateFallback:
         )
 
         return (
-            abs(
-                word_center
-                - row_center
-            )
+            abs(word_center - row_center)
             <= allowed_distance
         )
 
@@ -633,10 +570,7 @@ class DateFallback:
         bbox,
     ) -> bool:
 
-        if (
-            not bbox
-            or len(bbox) != 4
-        ):
+        if not bbox or len(bbox) != 4:
             return False
 
         x1, y1, x2, y2 = bbox
@@ -649,7 +583,7 @@ class DateFallback:
     @staticmethod
     def _center_y(
         bbox,
-    ):
+    ) -> float:
 
         return (
             bbox[1]
@@ -663,8 +597,7 @@ class DateFallback:
 
         return max(
             1,
-            bbox[3]
-            - bbox[1]
+            bbox[3] - bbox[1],
         )
 
     @staticmethod

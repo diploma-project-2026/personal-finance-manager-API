@@ -49,6 +49,9 @@ public class Receipt {
   @JoinColumn(name = "recognized_currency_code")
   private Currency recognizedCurrency;
 
+  @Column(name = "recognized_currency_raw", length = 3)
+  private String recognizedCurrencyRaw;
+
   @CreationTimestamp
   @Column(name = "created_at", nullable = false, updatable = false)
   private LocalDateTime createdAt;
